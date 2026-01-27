@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VectorMaster | Operaciones Vectoriales 2D & 3D</title>
+
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&family=JetBrains+Mono:wght@400;700&display=swap"
+        rel="stylesheet">
+
+    <!-- Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <!-- Styles -->
+    <link rel="stylesheet" href="css/style.css">
+
+    <!-- MathJax Configuration -->
+    <script>
+        window.MathJax = {
+            tex: {
+                inlineMath: [['$', '$'], ['\\(', '\\)']]
+            },
+            svg: {
+                fontCache: 'global'
+            }
+        };
+    </script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+
+    <!-- Three.js -->
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+            }
+        }
+    </script>
+</head>
+
+<body>
+    <script>
+        if (window.location.protocol === 'file:') {
+            const warning = document.createElement('div');
+            warning.style.cssText = 'position:fixed;top:0;left:0;right:0;background:rgba(255, 0, 85, 0.9);color:white;padding:15px;text-align:center;z-index:9999;backdrop-filter:blur(5px);border-bottom:1px solid rgba(255,255,255,0.2);';
+            warning.innerHTML = '<i class="fa-solid fa-triangle-exclamation"></i> <strong>Aviso de Seguridad:</strong> Estás ejecutando esto como archivo local. Por seguridad del navegador, los módulos no cargarán.<br>He iniciado un servidor para ti. Abre: <a href="http://localhost:8000" style="color:white;font-weight:bold;text-decoration:underline;">http://localhost:8000</a>';
+            document.body.prepend(warning);
+        }
+    </script>
+    <div class="app-container">
+        <!-- Left Sidebar Navigation -->
+        <aside class="sidebar">
+            <div class="logo-container">
+                <i class="fa-solid fa-cube fa-2x"></i>
+                <h1>Vector<span>Master</span></h1>
+            </div>
+
+            <nav class="nav-menu">
+                <div class="nav-section">
+                    <h3>Vectores en el Plano (2D)</h3>
+                    <ul>
+                        <li class="nav-item active" data-view="intro-2d" onclick="app.router('intro-2d')">
+                            <i class="fa-solid fa-shapes"></i> Definición y Componentes
+                        </li>
+                        <li class="nav-item" data-view="equiv-2d" onclick="app.router('equiv-2d')">
+                            <i class="fa-solid fa-equals"></i> Equivalencia y Pendiente
+                        </li>
+                        <li class="nav-item" data-view="ops-2d" onclick="app.router('ops-2d')">
+                            <i class="fa-solid fa-plus-minus"></i> Operaciones Básicas
+                        </li>
+                        <li class="nav-item" data-view="unit-2d" onclick="app.router('unit-2d')">
+                            <i class="fa-solid fa-ruler"></i> Ejemplo 5: Vectores Unitarios
+                        </li>
+                        <li class="nav-item" data-view="linear-comb" onclick="app.router('linear-comb')">
+                            <i class="fa-solid fa-code-branch"></i> Ejemplo 6: Comb. Lineal
+                        </li>
+                        <li class="nav-item" data-view="tangent-normal" onclick="app.router('tangent-normal')">
+                            <span class="icon">⊥</span> Vector unitario Tangente/Normal
+                        </li>
+                    </ul>
+                </div>
+
+                <div class="nav-section">
+                    <h3>Vectores en el Espacio (3D)</h3>
+                    <ul>
+                        <li class="nav-item" data-view="distance-points" onclick="app.router('distance-points')">
+                            <i class="fa-solid fa-ruler-combined"></i> Distancia entre Puntos
+                        </li>
+                        <li class="nav-item" data-view="line-equations" onclick="app.router('line-equations')">
+                            <i class="fa-solid fa-grip-lines"></i> Ecuación de la Recta
+                        </li>
+                        <li class="nav-item" data-view="plane-equations" onclick="app.router('plane-equations')">
+                            <i class="fa-solid fa-vector-square"></i> Ecuación del Plano
+                        </li>
+                        <li class="nav-item" data-view="intro-3d" onclick="app.router('intro-3d')">
+                            <i class="fa-solid fa-cube"></i> Coordenadas 3D
+                        </li>
+                        <li class="nav-item" data-view="planes-points" onclick="app.router('planes-points')">
+                            <i class="fa-solid fa-layer-group"></i> Planos y Puntos en R3
+                        </li>
+                        <li class="nav-item" data-view="ops-3d" onclick="app.router('ops-3d')">
+                            <i class="fa-solid fa-calculator"></i> Operaciones 3D
+                        </li>
+                        <li class="nav-item" data-view="dot-product" onclick="app.router('dot-product')">
+                            <span class="icon">·</span> Producto Escalar (Punto)
+                        </li>
+                        <li class="nav-item" data-view="cross-product" onclick="app.router('cross-product')">
+                            <span class="icon">×</span> Producto Vectorial (Cruz)
+                        </li>
+                    </ul>
+                </div>
+
+                <div class="nav-section">
+                    <h3>Productos Vectoriales</h3>
+                    <ul>
+                        <li class="nav-item" data-view="angle-vectors" onclick="app.router('angle-vectors')">
+                            <i class="fa-solid fa-angle-left"></i> Ángulo entre Vectores
+                        </li>
+                        <li class="nav-item" data-view="dot-product" onclick="app.router('dot-product')">
+                            <i class="fa-solid fa-circle-dot"></i> Producto Escalar (Punto)
+                        </li>
+                        <li class="nav-item" data-view="cross-product" onclick="app.router('cross-product')">
+                            <i class="fa-solid fa-xmark"></i> Producto Vectorial (Cruz)
+                        </li>
+                    </ul>
+                </div>
+            </nav>
+
+            <div class="sidebar-footer">
+                <p>Conceptos sobre vectores</p>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="main-content">
+            <header class="top-bar">
+                <h2 id="page-title">Vectores en el Plano</h2>
+                <div class="actions">
+                    <button id="reset-view" class="btn-icon" title="Reset Camera"><i
+                            class="fa-solid fa-sync"></i></button>
+                    <!-- <button class="btn-icon"><i class="fa-solid fa-info-circle"></i></button> -->
+                </div>
+            </header>
+
+            <div class="content-grid">
+                <!-- Interactive Controls & Explanation -->
+                <section class="control-panel glass-panel">
+                    <div id="dynamic-controls">
+                        <!-- Controls will be injected here by JS -->
+                    </div>
+
+                    <div class="step-breakdown glass-panel-inner">
+                        <h3><i class="fa-solid fa-list-ol"></i> Paso a Paso</h3>
+                        <div id="calc-steps" class="math-steps">
+                            <!-- Math steps injected here -->
+                            <p>Selecciona una operación para ver los detalles.</p>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Visualization Area -->
+                <section class="viz-area glass-panel">
+                    <div id="canvas-container-2d" class="canvas-wrapper">
+                        <canvas id="vizCanvas2d"></canvas>
+                    </div>
+                    <div id="canvas-container-3d" class="canvas-wrapper hidden">
+                        <!-- Three.js canvas will be appended here -->
+                    </div>
+                    <div class="overlay-legend" id="legend">
+                        <!-- Legend keys -->
+                    </div>
+                </section>
+            </div>
+        </main>
+    </div>
+
+    <!-- Scripts -->
+    <!-- We use type module to allow imports in the JS files -->
+    <script type="module" src="js/viz2d.js"></script>
+    <script type="module" src="js/viz3d.js"></script>
+    <script type="module" src="js/app.js"></script>
+</body>
+
+</html>
