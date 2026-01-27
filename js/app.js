@@ -28,6 +28,7 @@ class App {
         this.showBox = false; // Toggle for 3D box
         this.boxIntensity = 0.8; // Default intensity
         this.showBasis = false; // Toggle for Basis
+        this.showAxes = true; // Toggle for Axes/Grid
 
         // View State for Ranges
         this.viewState = {
@@ -68,8 +69,7 @@ class App {
         this.currentView = viewName;
 
         document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
-        const activeNav = document.querySelector(`[data-view="${viewName}"]`);
-        if (activeNav) activeNav.classList.add('active');
+        document.querySelectorAll(`[data-view="${viewName}"]`).forEach(el => el.classList.add('active'));
 
         const titleEl = document.getElementById('page-title');
         const controlsEl = document.getElementById('dynamic-controls');
@@ -80,7 +80,12 @@ class App {
         controlsEl.innerHTML = '';
         legend.innerHTML = '';
 
-        if (viewName.includes('3d') || viewName.includes('cross') || viewName === 'planes-points' || viewName === 'plane-equations') {
+        // Views that have a 2D/3D dimension toggle
+        const dualModeViews = ['distance-points', 'dot-product', 'angle-vectors', 'line-equations'];
+        const isDualMode = dualModeViews.includes(viewName);
+        const needs3D = viewName.includes('3d') || viewName.includes('cross') || viewName === 'planes-points' || viewName === 'plane-equations' || (isDualMode && this.dimension === '3D');
+
+        if (needs3D) {
             this.currentMode = '3D';
             canvas2d.classList.add('hidden');
             canvas3d.classList.remove('hidden');
@@ -669,27 +674,9 @@ class App {
 
             case 'distance-points':
                 titleEl.textContent = 'Distancia entre dos Puntos';
-                // Initialize Dimension for this view if not set, default to 3D as it's in 3D section
                 if (!this.dimension) this.dimension = '3D';
 
-                const distInputs = ['dim_toggle', 'points_pq', 'axes_toggle'];
-
-                // Configure Canvas
-                if (this.dimension === '3D') {
-                    canvas2d.classList.add('hidden');
-                    canvas3d.classList.remove('hidden');
-                    if (!this.viz3d) this.viz3d = new Viz3D('canvas-container-3d');
-                    this.currentMode = '3D';
-                } else {
-                    canvas3d.classList.add('hidden');
-                    canvas2d.classList.remove('hidden');
-                    if (this.currentMode !== '2D') {
-                        this.viz2d.resize(); // Ensure resize if coming from 3D
-                    }
-                    this.currentMode = '2D';
-                }
-
-                this.renderInputs(distInputs);
+                this.renderInputs(['dim_toggle', 'points_pq', 'axes_toggle']);
 
                 this.updateView = () => {
                     // P1 and P2 are stored in this.p1 and this.p2 (reusing PQ inputs)
@@ -715,7 +702,7 @@ class App {
                         // Let's use drawLine (we don't have explicit drawLine in Viz3D yet, but we can reuse drawVector with specific styling or add a method)
                         // Viz3D.drawVector draws an arrow. 
                         // Let's us drawVector from P1 to P2 for now, acts as displacement vector.
-                        const v = { x: p2.x, y: p2.y, z: p2.z, startX: p1.x, startY: p1.y, startZ: p1.z };
+                        const v = { x: dx, y: dy, z: dz, startX: p1.x, startY: p1.y, startZ: p1.z };
                         this.viz3d.drawVector(v, 0xffffff); // White line
 
                         // Draw Box to show components?
@@ -826,18 +813,8 @@ class App {
                 const angleInputs = ['dim_toggle'];
                 if (this.dimension === '3D') {
                     angleInputs.push('v1_3d', 'v2_3d', 'box_toggle', 'axes_toggle');
-                    canvas2d.classList.add('hidden');
-                    canvas3d.classList.remove('hidden');
-                    this.currentMode = '3D';
-                    if (!this.viz3d) this.viz3d = new Viz3D('canvas-container-3d');
                 } else {
                     angleInputs.push('v1', 'v2', 'axes_toggle');
-                    canvas3d.classList.add('hidden');
-                    canvas2d.classList.remove('hidden');
-                    this.currentMode = '2D';
-                    if (this.currentMode !== '2D') {
-                        this.viz2d.resize();
-                    }
                 }
 
                 this.renderInputs(angleInputs);
@@ -909,18 +886,8 @@ class App {
 
                 if (this.dimension === '3D') {
                     lineInputs.push('points_pq', 'v1_3d', 'box_toggle', 'axes_toggle');
-                    canvas2d.classList.add('hidden');
-                    canvas3d.classList.remove('hidden');
-                    this.currentMode = '3D';
-                    if (!this.viz3d) this.viz3d = new Viz3D('canvas-container-3d');
                 } else {
                     lineInputs.push('points_pq', 'v1', 'axes_toggle');
-                    canvas3d.classList.add('hidden');
-                    canvas2d.classList.remove('hidden');
-                    this.currentMode = '2D';
-                    if (this.currentMode !== '2D') {
-                        this.viz2d.resize();
-                    }
                 }
 
                 this.renderInputs(lineInputs);
@@ -1130,18 +1097,8 @@ class App {
                 const dotInputs = ['dim_toggle'];
                 if (this.dimension === '3D') {
                     dotInputs.push('v1_3d', 'v2_3d', 'box_toggle', 'axes_toggle');
-                    canvas2d.classList.add('hidden');
-                    canvas3d.classList.remove('hidden');
-                    this.currentMode = '3D';
-                    if (!this.viz3d) this.viz3d = new Viz3D('canvas-container-3d');
                 } else {
                     dotInputs.push('v1', 'v2', 'axes_toggle');
-                    canvas3d.classList.add('hidden');
-                    canvas2d.classList.remove('hidden');
-                    this.currentMode = '2D';
-                    // Reset scale if needed/safe? 
-                    // this.viz2d.setScale(40); // Maybe keep user zoom?
-                    this.viz2d.resize();
                 }
 
                 this.renderInputs(dotInputs);
@@ -1164,7 +1121,7 @@ class App {
                         mag2 = Math.sqrt(this.v2.x ** 2 + this.v2.y ** 2 + this.v2.z ** 2);
 
                         this.renderMath(`
-                        < strong > Producto Punto(3D) $u \\cdot v$:</strong > <br>
+                        <strong>Producto Punto (3D) $u \\cdot v$:</strong><br>
                             $(${this.v1.x})(${this.v2.x}) + (${this.v1.y})(${this.v2.y}) + (${this.v1.z})(${this.v2.z}) = ${dot}$<br>
                                 `);
 
@@ -1647,6 +1604,13 @@ class App {
 
         if (this.currentView === 'planes-points') {
             if (this.planesState.mode === 'planes') {
+                const checkBoxPlanes = document.getElementById('check-box-planes');
+                if (checkBoxPlanes) {
+                    checkBoxPlanes.addEventListener('change', (e) => {
+                        this.planesState.showBox = e.target.checked;
+                        this.handleCalcUpdate();
+                    });
+                }
                 ['x', 'y', 'z'].forEach(axis => {
                     const check = document.getElementById(`check-plane-${axis}`);
                     const valInput = document.getElementById(`val-plane-${axis}`);
@@ -1774,7 +1738,6 @@ class App {
             }
         }
 
-        this.applyViewScales(); // Apply scales first based on inputs
         this.applyViewScales(); // Apply scales first based on inputs
 
         // Update Visualizer Settings
