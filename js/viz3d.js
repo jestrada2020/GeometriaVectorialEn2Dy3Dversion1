@@ -2,13 +2,20 @@
  * 3D Visualization Module
  * Handles drawing vectors in 3D space using Three.js
  */
+const THREE = window.THREE || null;
+const OrbitControls = THREE && THREE.OrbitControls ? THREE.OrbitControls : null;
 
-import * as THREE from 'three';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-
-export class Viz3D {
+class Viz3D {
     constructor(containerId) {
         this.container = document.getElementById(containerId);
+        this.isAvailable = !!THREE && !!this.container;
+
+        if (!this.isAvailable) {
+            if (this.container) {
+                this.container.innerHTML = '<div style="padding:12px; color:#ffb347; font-size:0.9rem;">Three.js no est&aacute; disponible. Verifica la conexi&oacute;n o carga los scripts externos.</div>';
+            }
+            return;
+        }
         this.scene = new THREE.Scene();
         this.scene.background = new THREE.Color(0x050510);
 
@@ -22,8 +29,8 @@ export class Viz3D {
         this.container.appendChild(this.renderer.domElement);
 
         // Controls
-        this.controls = new OrbitControls(this.camera, this.renderer.domElement);
-        this.controls.enableDamping = true;
+        this.controls = OrbitControls ? new OrbitControls(this.camera, this.renderer.domElement) : null;
+        if (this.controls) this.controls.enableDamping = true;
 
         // Lighting
         const ambientLight = new THREE.AmbientLight(0x404040, 2);
@@ -79,6 +86,7 @@ export class Viz3D {
     }
 
     updateLabels() {
+        if (!this.isAvailable) return;
         const padding = 2.2; // Distance from center
         const positions = {
             x: new THREE.Vector3(padding, 0, 0),
@@ -112,24 +120,28 @@ export class Viz3D {
     }
 
     animate() {
+        if (!this.isAvailable) return;
         requestAnimationFrame(this.animate);
-        this.controls.update();
+        if (this.controls) this.controls.update();
         this.renderer.render(this.scene, this.camera);
         this.updateLabels();
     }
 
     setAxesVisible(visible) {
+        if (!this.isAvailable) return;
         this.axesHelper.visible = visible;
         // Labels update automatically in animate
     }
 
     clear() {
+        if (!this.isAvailable) return;
         // Remove old vectors
         this.vectors.forEach(v => this.scene.remove(v));
         this.vectors = [];
     }
 
     drawVector(v, color = 0x00f2ff, label = '') {
+        if (!this.isAvailable) return;
         // v has x, y, z (components). Optional startX, startY, startZ (origin)
         const start = new THREE.Vector3(v.startX || 0, v.startY || 0, v.startZ || 0);
         const end = new THREE.Vector3((v.startX || 0) + v.x, (v.startY || 0) + v.y, (v.startZ || 0) + v.z);
@@ -149,6 +161,7 @@ export class Viz3D {
     }
 
     drawBox(v, color = 0xffffff, opacity = 1.0) {
+        if (!this.isAvailable) return;
         // Draw a bounding box from origin to point v(x,y,z) to visualize components
         const material = new THREE.LineBasicMaterial({ color: color, transparent: true, opacity: opacity });
         const points = [];
@@ -202,6 +215,7 @@ export class Viz3D {
     }
 
     drawPlane(axis, value, color = 0xffffff, size = 10, opacity = 0.2) {
+        if (!this.isAvailable) return;
         // Create a transparent plane geometry
         const geometry = new THREE.PlaneGeometry(size, size);
         const material = new THREE.MeshBasicMaterial({
@@ -241,6 +255,7 @@ export class Viz3D {
     }
 
     drawPoint(p, color = 0xffffff, label = '') {
+        if (!this.isAvailable) return;
         const geometry = new THREE.SphereGeometry(0.15, 16, 16);
         const material = new THREE.MeshBasicMaterial({ color: color });
         const sphere = new THREE.Mesh(geometry, material);
@@ -278,12 +293,14 @@ export class Viz3D {
     }
 
     resetCamera() {
+        if (!this.isAvailable) return;
         this.camera.position.set(5, 5, 8);
         this.camera.lookAt(0, 0, 0);
-        this.controls.reset();
+        if (this.controls) this.controls.reset();
     }
 
     drawCanonicalBasis() {
+        if (!this.isAvailable) return;
         // Draw i, j, k vectors
         // i: (1,0,0) - Red/Orange
         // j: (0,1,0) - Green/Cyan
@@ -294,6 +311,7 @@ export class Viz3D {
     }
 
     drawAngle(v1, v2, color = 0xffff00, radius = 2) {
+        if (!this.isAvailable) return;
         const dir1 = new THREE.Vector3(v1.x, v1.y, (v1.z || 0)).normalize();
         const dir2 = new THREE.Vector3(v2.x, v2.y, (v2.z || 0)).normalize();
 
@@ -320,6 +338,7 @@ export class Viz3D {
     }
 
     drawLineThrough(p1, p2, color = 0xffffff, opacity = 1.0) {
+        if (!this.isAvailable) return;
         // Draw a line passing through p1 and p2 extending "infinitely" (large range)
         const start = new THREE.Vector3(p1.x, p1.y, p1.z || 0);
         const end = new THREE.Vector3(p2.x, p2.y, p2.z || 0);
@@ -344,6 +363,7 @@ export class Viz3D {
     }
 
     drawPlaneThroughPoints(p1, p2, p3, color = 0x88ccff, opacity = 0.4) {
+        if (!this.isAvailable) return;
         // ... (vector setup)
 
         const v1 = new THREE.Vector3(p1.x, p1.y, p1.z || 0);
@@ -397,3 +417,4 @@ export class Viz3D {
         plane.add(line);
     }
 }
+window.Viz3D = Viz3D;

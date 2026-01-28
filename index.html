@@ -32,26 +32,9 @@
     </script>
     <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
 
-    <!-- Three.js -->
-    <script type="importmap">
-        {
-            "imports": {
-                "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
-                "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
-            }
-        }
-    </script>
 </head>
 
 <body>
-    <script>
-        if (window.location.protocol === 'file:') {
-            const warning = document.createElement('div');
-            warning.style.cssText = 'position:fixed;top:0;left:0;right:0;background:rgba(255, 0, 85, 0.9);color:white;padding:15px;text-align:center;z-index:9999;backdrop-filter:blur(5px);border-bottom:1px solid rgba(255,255,255,0.2);';
-            warning.innerHTML = '<i class="fa-solid fa-triangle-exclamation"></i> <strong>Aviso de Seguridad:</strong> Estás ejecutando esto como archivo local. Por seguridad del navegador, los módulos no cargarán.<br>He iniciado un servidor para ti. Abre: <a href="http://localhost:8000" style="color:white;font-weight:bold;text-decoration:underline;">http://localhost:8000</a>';
-            document.body.prepend(warning);
-        }
-    </script>
     <div class="app-container">
         <!-- Left Sidebar Navigation -->
         <aside class="sidebar">
@@ -64,22 +47,22 @@
                 <div class="nav-section">
                     <h3>Vectores en el Plano (2D)</h3>
                     <ul>
-                        <li class="nav-item active" data-view="intro-2d" onclick="app.router('intro-2d')">
+                        <li class="nav-item active" data-view="intro-2d">
                             <i class="fa-solid fa-shapes"></i> Definición y Componentes
                         </li>
-                        <li class="nav-item" data-view="equiv-2d" onclick="app.router('equiv-2d')">
+                        <li class="nav-item" data-view="equiv-2d">
                             <i class="fa-solid fa-equals"></i> Equivalencia y Pendiente
                         </li>
-                        <li class="nav-item" data-view="ops-2d" onclick="app.router('ops-2d')">
+                        <li class="nav-item" data-view="ops-2d">
                             <i class="fa-solid fa-plus-minus"></i> Operaciones Básicas
                         </li>
-                        <li class="nav-item" data-view="unit-2d" onclick="app.router('unit-2d')">
+                        <li class="nav-item" data-view="unit-2d">
                             <i class="fa-solid fa-ruler"></i> Ejemplo 5: Vectores Unitarios
                         </li>
-                        <li class="nav-item" data-view="linear-comb" onclick="app.router('linear-comb')">
+                        <li class="nav-item" data-view="linear-comb">
                             <i class="fa-solid fa-code-branch"></i> Ejemplo 6: Comb. Lineal
                         </li>
-                        <li class="nav-item" data-view="tangent-normal" onclick="app.router('tangent-normal')">
+                        <li class="nav-item" data-view="tangent-normal">
                             <span class="icon">⊥</span> Vector unitario Tangente/Normal
                         </li>
                     </ul>
@@ -88,28 +71,28 @@
                 <div class="nav-section">
                     <h3>Vectores en el Espacio (3D)</h3>
                     <ul>
-                        <li class="nav-item" data-view="distance-points" onclick="app.router('distance-points')">
+                        <li class="nav-item" data-view="distance-points">
                             <i class="fa-solid fa-ruler-combined"></i> Distancia entre Puntos
                         </li>
-                        <li class="nav-item" data-view="line-equations" onclick="app.router('line-equations')">
+                        <li class="nav-item" data-view="line-equations">
                             <i class="fa-solid fa-grip-lines"></i> Ecuación de la Recta
                         </li>
-                        <li class="nav-item" data-view="plane-equations" onclick="app.router('plane-equations')">
+                        <li class="nav-item" data-view="plane-equations">
                             <i class="fa-solid fa-vector-square"></i> Ecuación del Plano
                         </li>
-                        <li class="nav-item" data-view="intro-3d" onclick="app.router('intro-3d')">
+                        <li class="nav-item" data-view="intro-3d">
                             <i class="fa-solid fa-cube"></i> Coordenadas 3D
                         </li>
-                        <li class="nav-item" data-view="planes-points" onclick="app.router('planes-points')">
+                        <li class="nav-item" data-view="planes-points">
                             <i class="fa-solid fa-layer-group"></i> Planos y Puntos en R3
                         </li>
-                        <li class="nav-item" data-view="ops-3d" onclick="app.router('ops-3d')">
+                        <li class="nav-item" data-view="ops-3d">
                             <i class="fa-solid fa-calculator"></i> Operaciones 3D
                         </li>
-                        <li class="nav-item" data-view="dot-product" onclick="app.router('dot-product')">
+                        <li class="nav-item" data-view="dot-product">
                             <span class="icon">·</span> Producto Escalar (Punto)
                         </li>
-                        <li class="nav-item" data-view="cross-product" onclick="app.router('cross-product')">
+                        <li class="nav-item" data-view="cross-product">
                             <span class="icon">×</span> Producto Vectorial (Cruz)
                         </li>
                     </ul>
@@ -118,14 +101,29 @@
                 <div class="nav-section">
                     <h3>Productos Vectoriales</h3>
                     <ul>
-                        <li class="nav-item" data-view="angle-vectors" onclick="app.router('angle-vectors')">
+                        <li class="nav-item" data-view="angle-vectors">
                             <i class="fa-solid fa-angle-left"></i> Ángulo entre Vectores
                         </li>
-                        <li class="nav-item" data-view="dot-product" onclick="app.router('dot-product')">
+                        <li class="nav-item" data-view="dot-product">
                             <i class="fa-solid fa-circle-dot"></i> Producto Escalar (Punto)
                         </li>
-                        <li class="nav-item" data-view="cross-product" onclick="app.router('cross-product')">
+                        <li class="nav-item" data-view="cross-product">
                             <i class="fa-solid fa-xmark"></i> Producto Vectorial (Cruz)
+                        </li>
+                    </ul>
+                </div>
+
+                <div class="nav-section">
+                    <h3>Distancias</h3>
+                    <ul>
+                        <li class="nav-item" data-view="dist-point-plane">
+                            <i class="fa-solid fa-arrows-to-dot"></i> Distancia Punto/Plano
+                        </li>
+                        <li class="nav-item" data-view="dist-point-line">
+                            <i class="fa-solid fa-arrows-left-right-to-line"></i> Distancia Punto/Recta
+                        </li>
+                        <li class="nav-item" data-view="dist-plane-plane">
+                            <i class="fa-solid fa-layer-group"></i> Distancia Plano/Plano
                         </li>
                     </ul>
                 </div>
@@ -180,10 +178,12 @@
     </div>
 
     <!-- Scripts -->
-    <!-- We use type module to allow imports in the JS files -->
-    <script type="module" src="js/viz2d.js"></script>
-    <script type="module" src="js/viz3d.js"></script>
-    <script type="module" src="js/app.js"></script>
+    <!-- Using Three.js r128 which still supports legacy examples/js structure -->
+    <script src="https://unpkg.com/three@0.128.0/build/three.min.js"></script>
+    <script src="https://unpkg.com/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <script src="js/viz2d.js"></script>
+    <script src="js/viz3d.js"></script>
+    <script src="js/app.js"></script>
 </body>
 
 </html>

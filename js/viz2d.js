@@ -3,9 +3,11 @@
  * Handles drawing vectors on HTML5 Canvas
  */
 
-export class Viz2D {
+class Viz2D {
     constructor(canvasId) {
         this.canvas = document.getElementById(canvasId);
+        this.isAvailable = !!this.canvas;
+        if (!this.isAvailable) return;
         this.ctx = this.canvas.getContext('2d');
         this.width = this.canvas.parentElement.clientWidth;
         this.height = this.canvas.parentElement.clientHeight;
@@ -16,14 +18,19 @@ export class Viz2D {
         this.origin = { x: this.width / 2, y: this.height / 2 };
 
         // Resize observer
-        this.resizeObserver = new ResizeObserver(() => this.resize());
-        this.resizeObserver.observe(this.canvas.parentElement);
+        if (typeof ResizeObserver !== 'undefined') {
+            this.resizeObserver = new ResizeObserver(() => this.resize());
+            this.resizeObserver.observe(this.canvas.parentElement);
+        } else {
+            window.addEventListener('resize', () => this.resize());
+        }
 
         this.showAxes = true; // Default state
         this.resize();
     }
 
     resize() {
+        if (!this.isAvailable) return;
         this.width = this.canvas.parentElement.clientWidth;
         this.height = this.canvas.parentElement.clientHeight;
         this.canvas.width = this.width;
@@ -33,11 +40,13 @@ export class Viz2D {
     }
 
     clear() {
+        if (!this.isAvailable) return;
         this.ctx.clearRect(0, 0, this.width, this.height);
         this.drawGrid(this.showAxes);
     }
 
     drawGrid(showAxes = this.showAxes) {
+        if (!this.isAvailable) return;
         const ctx = this.ctx;
         ctx.strokeStyle = '#1e1e2e';
         ctx.lineWidth = 1;
@@ -84,11 +93,13 @@ export class Viz2D {
     }
 
     setAxesVisible(visible) {
+        if (!this.isAvailable) return;
         this.showAxes = visible;
         this.clear();
     }
 
     toCanvasCoords(x, y) {
+        if (!this.isAvailable) return { x: 0, y: 0 };
         return {
             x: this.origin.x + x * this.scaleX,
             y: this.origin.y - y * this.scaleY
@@ -101,6 +112,7 @@ export class Viz2D {
      * Options: { dashed: boolean, width: number }
      */
     drawVector(v, color = '#00f2ff', label = '', options = {}) {
+        if (!this.isAvailable) return;
         const ctx = this.ctx;
 
         // Convert Cartesian to Canvas coords
@@ -156,6 +168,7 @@ export class Viz2D {
     }
 
     drawCircle(radius, color = '#444455') {
+        if (!this.isAvailable) return;
         const ctx = this.ctx;
         const rx = radius * this.scaleX;
         const ry = radius * this.scaleY;
@@ -172,6 +185,7 @@ export class Viz2D {
     }
 
     drawLineThrough(p1, p2, color = '#555', dashed = false) {
+        if (!this.isAvailable) return;
         // Draw a line passing through p1 and p2 that extends to canvas bounds
         // Slope method
         const ctx = this.ctx;
@@ -207,6 +221,7 @@ export class Viz2D {
     }
 
     drawPoint(p, color = '#fff', label = '') {
+        if (!this.isAvailable) return;
         const c = this.toCanvasCoords(p.x, p.y);
         this.ctx.fillStyle = color;
         this.ctx.beginPath();
@@ -220,6 +235,7 @@ export class Viz2D {
     }
 
     drawCanonicalBasis() {
+        if (!this.isAvailable) return;
         // Draw i (1,0) and j (0,1)
         // i: Yellow/Orange
         // j: Cyan/Blue
@@ -228,12 +244,14 @@ export class Viz2D {
     }
 
     setScale(newScaleX, newScaleY = newScaleX) {
+        if (!this.isAvailable) return;
         this.scaleX = newScaleX;
         this.scaleY = newScaleY;
         this.resize(); // Redraw grid with new scale
     }
 
     drawAngle(v, color = '#ffa500') {
+        if (!this.isAvailable) return;
         const ctx = this.ctx;
         const angleRad = Math.atan2(v.y, v.x);
         const radius = 30; // Fixed pixel radius for angle arc regardless of scale (or maybe relative?)
@@ -367,3 +385,4 @@ export class Viz2D {
         ctx.restore();
     }
 }
+window.Viz2D = Viz2D;

@@ -3,9 +3,6 @@
  * Integrates Visualization Modules and handles UI interactions.
  */
 
-import { Viz2D } from './viz2d.js';
-import { Viz3D } from './viz3d.js';
-
 class App {
     constructor() {
         this.viz2d = new Viz2D('vizCanvas2d');
@@ -58,6 +55,8 @@ class App {
 
     init() {
         this.router('intro-2d');
+        this.bindNavigation();
+        this.bindControlEvents();
         document.getElementById('reset-view').addEventListener('click', () => {
             if (this.currentMode === '3D' && this.viz3d) {
                 this.viz3d.resetCamera();
@@ -65,11 +64,66 @@ class App {
         });
     }
 
-    router(viewName) {
+    bindNavigation() {
+        const nav = document.querySelector('.nav-menu');
+        if (!nav) return;
+
+        nav.addEventListener('click', (e) => {
+            const item = e.target.closest
+                ? e.target.closest('.nav-item')
+                : this.findClosestNavItem(e.target);
+            if (!item) return;
+            const view = item.dataset.view;
+            if (view) this.router(view, item);
+        });
+    }
+
+    bindControlEvents() {
+        const controls = document.getElementById('dynamic-controls');
+        if (!controls) return;
+
+        controls.addEventListener('input', (e) => {
+            const target = e.target;
+            if (!target || !target.id) return;
+            if (target.matches('input, select, textarea')) {
+                this.handleCalcUpdate(target.id);
+            }
+        });
+
+        controls.addEventListener('change', (e) => {
+            const target = e.target;
+            if (!target || !target.id) return;
+            if (target.matches('input, select, textarea')) {
+                this.handleCalcUpdate(target.id);
+            }
+        });
+
+        controls.addEventListener('click', (e) => {
+            const target = e.target;
+            if (!target) return;
+            if (target.id === 'btn-calc') {
+                this.handleCalcUpdate();
+            }
+        });
+    }
+
+    findClosestNavItem(node) {
+        let current = node;
+        while (current && current !== document) {
+            if (current.classList && current.classList.contains('nav-item')) {
+                return current;
+            }
+            current = current.parentElement;
+        }
+        return null;
+    }
+
+    router(viewName, sourceEl = null) {
         this.currentView = viewName;
 
         document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
-        document.querySelectorAll(`[data-view="${viewName}"]`).forEach(el => el.classList.add('active'));
+        const activeNav = sourceEl || document.querySelector(`[data-view="${viewName}"]`);
+        if (activeNav) activeNav.classList.add('active');
 
         const titleEl = document.getElementById('page-title');
         const controlsEl = document.getElementById('dynamic-controls');
@@ -80,12 +134,7 @@ class App {
         controlsEl.innerHTML = '';
         legend.innerHTML = '';
 
-        // Views that have a 2D/3D dimension toggle
-        const dualModeViews = ['distance-points', 'dot-product', 'angle-vectors', 'line-equations'];
-        const isDualMode = dualModeViews.includes(viewName);
-        const needs3D = viewName.includes('3d') || viewName.includes('cross') || viewName === 'planes-points' || viewName === 'plane-equations' || (isDualMode && this.dimension === '3D');
-
-        if (needs3D) {
+        if (viewName.includes('3d') || viewName.includes('cross') || viewName === 'planes-points' || viewName === 'plane-equations') {
             this.currentMode = '3D';
             canvas2d.classList.add('hidden');
             canvas3d.classList.remove('hidden');
@@ -674,9 +723,27 @@ class App {
 
             case 'distance-points':
                 titleEl.textContent = 'Distancia entre dos Puntos';
+                // Initialize Dimension for this view if not set, default to 3D as it's in 3D section
                 if (!this.dimension) this.dimension = '3D';
 
-                this.renderInputs(['dim_toggle', 'points_pq', 'axes_toggle']);
+                const distInputs = ['dim_toggle', 'points_pq', 'axes_toggle'];
+
+                // Configure Canvas
+                if (this.dimension === '3D') {
+                    canvas2d.classList.add('hidden');
+                    canvas3d.classList.remove('hidden');
+                    if (!this.viz3d) this.viz3d = new Viz3D('canvas-container-3d');
+                    this.currentMode = '3D';
+                } else {
+                    canvas3d.classList.add('hidden');
+                    canvas2d.classList.remove('hidden');
+                    if (this.currentMode !== '2D') {
+                        this.viz2d.resize(); // Ensure resize if coming from 3D
+                    }
+                    this.currentMode = '2D';
+                }
+
+                this.renderInputs(distInputs);
 
                 this.updateView = () => {
                     // P1 and P2 are stored in this.p1 and this.p2 (reusing PQ inputs)
@@ -702,7 +769,7 @@ class App {
                         // Let's use drawLine (we don't have explicit drawLine in Viz3D yet, but we can reuse drawVector with specific styling or add a method)
                         // Viz3D.drawVector draws an arrow. 
                         // Let's us drawVector from P1 to P2 for now, acts as displacement vector.
-                        const v = { x: dx, y: dy, z: dz, startX: p1.x, startY: p1.y, startZ: p1.z };
+                        const v = { x: p2.x, y: p2.y, z: p2.z, startX: p1.x, startY: p1.y, startZ: p1.z };
                         this.viz3d.drawVector(v, 0xffffff); // White line
 
                         // Draw Box to show components?
@@ -813,8 +880,18 @@ class App {
                 const angleInputs = ['dim_toggle'];
                 if (this.dimension === '3D') {
                     angleInputs.push('v1_3d', 'v2_3d', 'box_toggle', 'axes_toggle');
+                    canvas2d.classList.add('hidden');
+                    canvas3d.classList.remove('hidden');
+                    this.currentMode = '3D';
+                    if (!this.viz3d) this.viz3d = new Viz3D('canvas-container-3d');
                 } else {
                     angleInputs.push('v1', 'v2', 'axes_toggle');
+                    canvas3d.classList.add('hidden');
+                    canvas2d.classList.remove('hidden');
+                    this.currentMode = '2D';
+                    if (this.currentMode !== '2D') {
+                        this.viz2d.resize();
+                    }
                 }
 
                 this.renderInputs(angleInputs);
@@ -886,8 +963,18 @@ class App {
 
                 if (this.dimension === '3D') {
                     lineInputs.push('points_pq', 'v1_3d', 'box_toggle', 'axes_toggle');
+                    canvas2d.classList.add('hidden');
+                    canvas3d.classList.remove('hidden');
+                    this.currentMode = '3D';
+                    if (!this.viz3d) this.viz3d = new Viz3D('canvas-container-3d');
                 } else {
                     lineInputs.push('points_pq', 'v1', 'axes_toggle');
+                    canvas3d.classList.add('hidden');
+                    canvas2d.classList.remove('hidden');
+                    this.currentMode = '2D';
+                    if (this.currentMode !== '2D') {
+                        this.viz2d.resize();
+                    }
                 }
 
                 this.renderInputs(lineInputs);
@@ -1097,8 +1184,18 @@ class App {
                 const dotInputs = ['dim_toggle'];
                 if (this.dimension === '3D') {
                     dotInputs.push('v1_3d', 'v2_3d', 'box_toggle', 'axes_toggle');
+                    canvas2d.classList.add('hidden');
+                    canvas3d.classList.remove('hidden');
+                    this.currentMode = '3D';
+                    if (!this.viz3d) this.viz3d = new Viz3D('canvas-container-3d');
                 } else {
                     dotInputs.push('v1', 'v2', 'axes_toggle');
+                    canvas3d.classList.add('hidden');
+                    canvas2d.classList.remove('hidden');
+                    this.currentMode = '2D';
+                    // Reset scale if needed/safe? 
+                    // this.viz2d.setScale(40); // Maybe keep user zoom?
+                    this.viz2d.resize();
                 }
 
                 this.renderInputs(dotInputs);
@@ -1194,6 +1291,556 @@ class App {
                                                                     `);
                 }
                 break;
+
+            case 'dist-point-plane': {
+                titleEl.textContent = 'Distancia de un Punto a un Plano';
+
+                // Initialize state for this view
+                if (!this.distPointPlaneState) {
+                    this.distPointPlaneState = {
+                        point: { x: 2, y: 3, z: 4 },
+                        plane: { A: 1, B: 2, C: 2, D: -9 } // x + 2y + 2z - 9 = 0
+                    };
+                }
+
+                canvas2d.classList.add('hidden');
+                canvas3d.classList.remove('hidden');
+                this.currentMode = '3D';
+                if (!this.viz3d) this.viz3d = new Viz3D('canvas-container-3d');
+
+                this.renderInputs(['point_p_3d', 'plane_coefficients', 'axes_toggle']);
+
+                this.updateView = () => {
+                    this.viz3d.clear();
+
+                    const P = this.distPointPlaneState.point;
+                    const { A, B, C, D } = this.distPointPlaneState.plane;
+
+                    // Calculate distance: d = |Ax + By + Cz + D| / sqrt(A² + B² + C²)
+                    const numerator = Math.abs(A * P.x + B * P.y + C * P.z + D);
+                    const denominator = Math.sqrt(A * A + B * B + C * C);
+                    const distance = denominator === 0 ? 0 : numerator / denominator;
+
+                    // Calculate the foot of perpendicular (closest point on plane)
+                    // Q = P - ((A*Px + B*Py + C*Pz + D) / (A² + B² + C²)) * (A, B, C)
+                    const t = (A * P.x + B * P.y + C * P.z + D) / (A * A + B * B + C * C);
+                    const Q = {
+                        x: P.x - t * A,
+                        y: P.y - t * B,
+                        z: P.z - t * C
+                    };
+
+                    // Draw point P
+                    this.viz3d.drawPoint(P, 0xff5500, 'P');
+
+                    // Draw point Q (foot of perpendicular)
+                    const geoQ = new THREE.SphereGeometry(0.12, 16, 16);
+                    const matQ = new THREE.MeshBasicMaterial({ color: 0x00ff00 });
+                    const sphereQ = new THREE.Mesh(geoQ, matQ);
+                    sphereQ.position.set(Q.x, Q.y, Q.z);
+                    this.viz3d.scene.add(sphereQ);
+                    this.viz3d.vectors.push(sphereQ);
+
+                    // Draw perpendicular line from P to Q
+                    const perpVec = { x: Q.x - P.x, y: Q.y - P.y, z: Q.z - P.z, startX: P.x, startY: P.y, startZ: P.z };
+                    this.viz3d.drawVector(perpVec, 0xffff00);
+
+                    // Draw normal vector from Q
+                    const normalLen = 2;
+                    const normalVec = {
+                        x: A / denominator * normalLen,
+                        y: B / denominator * normalLen,
+                        z: C / denominator * normalLen,
+                        startX: Q.x, startY: Q.y, startZ: Q.z
+                    };
+                    this.viz3d.drawVector(normalVec, 0xff0000);
+
+                    // Draw plane
+                    const planeGeo = new THREE.PlaneGeometry(12, 12);
+                    const planeMat = new THREE.MeshBasicMaterial({
+                        color: 0x0088ff,
+                        side: THREE.DoubleSide,
+                        transparent: true,
+                        opacity: 0.3,
+                        depthWrite: false
+                    });
+                    const planeMesh = new THREE.Mesh(planeGeo, planeMat);
+
+                    // Position plane at Q and orient to normal
+                    planeMesh.position.set(Q.x, Q.y, Q.z);
+                    const normal = new THREE.Vector3(A, B, C).normalize();
+                    planeMesh.lookAt(Q.x + normal.x, Q.y + normal.y, Q.z + normal.z);
+
+                    this.viz3d.scene.add(planeMesh);
+                    this.viz3d.vectors.push(planeMesh);
+
+                    // Add plane wireframe
+                    const edges = new THREE.EdgesGeometry(planeGeo);
+                    const lineMat = new THREE.LineBasicMaterial({ color: 0x0088ff, opacity: 0.5, transparent: true });
+                    const wireframe = new THREE.LineSegments(edges, lineMat);
+                    planeMesh.add(wireframe);
+
+                    // Format equation for display
+                    const fmtCoef = (val, variable, isFirst = false) => {
+                        if (val === 0) return '';
+                        const absVal = Math.abs(val);
+                        const sign = val >= 0 ? (isFirst ? '' : '+ ') : '- ';
+                        const coef = absVal === 1 ? '' : absVal;
+                        return `${sign}${coef}${variable} `;
+                    };
+
+                    const planeEqParts = [];
+                    if (A !== 0) planeEqParts.push(`${A}x`);
+                    if (B !== 0) planeEqParts.push(`${B >= 0 && planeEqParts.length > 0 ? '+' : ''}${B}y`);
+                    if (C !== 0) planeEqParts.push(`${C >= 0 && planeEqParts.length > 0 ? '+' : ''}${C}z`);
+                    if (D !== 0) planeEqParts.push(`${D >= 0 && planeEqParts.length > 0 ? '+' : ''}${D}`);
+                    const planeEq = planeEqParts.join(' ') + ' = 0';
+
+                    this.renderMath(`
+                        <div style="font-family: 'Times New Roman', serif;">
+                        <strong>Datos:</strong><br>
+                        Punto $P = (${P.x}, ${P.y}, ${P.z})$<br>
+                        Plano $\\pi: ${A}x ${B >= 0 ? '+' : ''}${B}y ${C >= 0 ? '+' : ''}${C}z ${D >= 0 ? '+' : ''}${D} = 0$<br><br>
+
+                        <strong>Fórmula de Distancia Punto-Plano:</strong><br>
+                        $d(P, \\pi) = \\frac{|Ax_0 + By_0 + Cz_0 + D|}{\\sqrt{A^2 + B^2 + C^2}}$<br><br>
+
+                        <strong>Paso 1: Sustituir valores en el numerador:</strong><br>
+                        $|Ax_0 + By_0 + Cz_0 + D|$<br>
+                        $= |(${A})(${P.x}) + (${B})(${P.y}) + (${C})(${P.z}) + (${D})|$<br>
+                        $= |${A * P.x} + ${B * P.y} + ${C * P.z} + ${D}|$<br>
+                        $= |${A * P.x + B * P.y + C * P.z + D}| = ${numerator}$<br><br>
+
+                        <strong>Paso 2: Calcular el denominador:</strong><br>
+                        $\\sqrt{A^2 + B^2 + C^2}$<br>
+                        $= \\sqrt{(${A})^2 + (${B})^2 + (${C})^2}$<br>
+                        $= \\sqrt{${A * A} + ${B * B} + ${C * C}}$<br>
+                        $= \\sqrt{${A * A + B * B + C * C}} = ${denominator.toFixed(4)}$<br><br>
+
+                        <strong>Paso 3: Calcular la distancia:</strong><br>
+                        $d = \\frac{${numerator}}{${denominator.toFixed(4)}} = \\mathbf{${distance.toFixed(4)}}$ <span style="color:#ffff00">■</span><br><br>
+
+                        <strong>Punto más cercano en el plano (Q):</strong><br>
+                        $Q = (${Q.x.toFixed(2)}, ${Q.y.toFixed(2)}, ${Q.z.toFixed(2)})$
+                        </div>
+                    `);
+
+                    legend.innerHTML = `
+                        <div class="legend-item"><div class="color-dot" style="background:#ff5500"></div> Punto P</div>
+                        <div class="legend-item"><div class="color-dot" style="background:#00ff00"></div> Punto Q (pie de perpendicular)</div>
+                        <div class="legend-item"><div class="color-dot" style="background:#ffff00"></div> Distancia (perpendicular)</div>
+                        <div class="legend-item"><div class="color-dot" style="background:#ff0000"></div> Vector Normal</div>
+                        <div class="legend-item"><div class="color-dot" style="background:#0088ff"></div> Plano π</div>
+                    `;
+                };
+                break;
+            }
+
+            case 'dist-point-line': {
+                titleEl.textContent = 'Distancia de un Punto a una Recta';
+
+                // Initialize state
+                if (!this.distPointLineState) {
+                    this.distPointLineState = {
+                        point: { x: 4, y: 5, z: 3 },
+                        linePoint: { x: 1, y: 1, z: 1 },
+                        lineDir: { x: 2, y: 1, z: 2 }
+                    };
+                }
+
+                // Inputs depend on dimension
+                const distLineInputs = ['dim_toggle', 'point_p_dist', 'line_point_dir', 'axes_toggle'];
+
+                if (this.dimension === '3D') {
+                    canvas2d.classList.add('hidden');
+                    canvas3d.classList.remove('hidden');
+                    this.currentMode = '3D';
+                    if (!this.viz3d) this.viz3d = new Viz3D('canvas-container-3d');
+                } else {
+                    canvas3d.classList.add('hidden');
+                    canvas2d.classList.remove('hidden');
+                    this.currentMode = '2D';
+                    this.viz2d.resize();
+                }
+
+                this.renderInputs(distLineInputs);
+
+                this.updateView = () => {
+                    const P = this.distPointLineState.point;
+                    const P0 = this.distPointLineState.linePoint;
+                    const v = this.distPointLineState.lineDir;
+
+                    // Vector from P0 to P
+                    const w = { x: P.x - P0.x, y: P.y - P0.y, z: P.z - P0.z };
+
+                    if (this.dimension === '3D') {
+                        this.viz3d.clear();
+
+                        // Cross product w × v
+                        const cross = {
+                            x: w.y * v.z - w.z * v.y,
+                            y: w.z * v.x - w.x * v.z,
+                            z: w.x * v.y - w.y * v.x
+                        };
+
+                        const crossMag = Math.sqrt(cross.x ** 2 + cross.y ** 2 + cross.z ** 2);
+                        const vMag = Math.sqrt(v.x ** 2 + v.y ** 2 + v.z ** 2);
+                        const distance = vMag === 0 ? 0 : crossMag / vMag;
+
+                        // Calculate closest point on line: Q = P0 + t*v where t = (w · v) / (v · v)
+                        const dotWV = w.x * v.x + w.y * v.y + w.z * v.z;
+                        const dotVV = v.x * v.x + v.y * v.y + v.z * v.z;
+                        const t = dotVV === 0 ? 0 : dotWV / dotVV;
+                        const Q = {
+                            x: P0.x + t * v.x,
+                            y: P0.y + t * v.y,
+                            z: P0.z + t * v.z
+                        };
+
+                        // Draw point P
+                        this.viz3d.drawPoint(P, 0xff5500, 'P');
+
+                        // Draw point P0
+                        this.viz3d.drawPoint(P0, 0x00aaff, 'P0');
+
+                        // Draw line through P0 with direction v
+                        this.viz3d.drawLineThrough(P0, { x: P0.x + v.x, y: P0.y + v.y, z: P0.z + v.z }, 0x00ffff, 0.8);
+
+                        // Draw direction vector from P0
+                        this.viz3d.drawVector({ ...v, startX: P0.x, startY: P0.y, startZ: P0.z }, 0x00ff00);
+
+                        // Draw closest point Q
+                        const geoQ = new THREE.SphereGeometry(0.12, 16, 16);
+                        const matQ = new THREE.MeshBasicMaterial({ color: 0xffff00 });
+                        const sphereQ = new THREE.Mesh(geoQ, matQ);
+                        sphereQ.position.set(Q.x, Q.y, Q.z);
+                        this.viz3d.scene.add(sphereQ);
+                        this.viz3d.vectors.push(sphereQ);
+
+                        // Draw perpendicular from P to Q
+                        const perpVec = { x: Q.x - P.x, y: Q.y - P.y, z: Q.z - P.z, startX: P.x, startY: P.y, startZ: P.z };
+                        this.viz3d.drawVector(perpVec, 0xff00ff);
+
+                        this.renderMath(`
+                            <div style="font-family: 'Times New Roman', serif;">
+                            <strong>Datos:</strong><br>
+                            Punto $P = (${P.x}, ${P.y}, ${P.z})$<br>
+                            Recta $L$: pasa por $P_0 = (${P0.x}, ${P0.y}, ${P0.z})$ con dirección $\\vec{v} = \\langle ${v.x}, ${v.y}, ${v.z} \\rangle$<br><br>
+
+                            <strong>Fórmula de Distancia Punto-Recta (3D):</strong><br>
+                            $d(P, L) = \\frac{\\|\\vec{w} \\times \\vec{v}\\|}{\\|\\vec{v}\\|}$<br>
+                            donde $\\vec{w} = \\overrightarrow{P_0P}$<br><br>
+
+                            <strong>Paso 1: Calcular $\\vec{w} = P - P_0$:</strong><br>
+                            $\\vec{w} = (${P.x} - ${P0.x}, ${P.y} - ${P0.y}, ${P.z} - ${P0.z})$<br>
+                            $\\vec{w} = \\langle ${w.x}, ${w.y}, ${w.z} \\rangle$<br><br>
+
+                            <strong>Paso 2: Calcular $\\vec{w} \\times \\vec{v}$:</strong><br>
+                            $\\vec{w} \\times \\vec{v} = \\begin{vmatrix} \\mathbf{i} & \\mathbf{j} & \\mathbf{k} \\\\ ${w.x} & ${w.y} & ${w.z} \\\\ ${v.x} & ${v.y} & ${v.z} \\end{vmatrix}$<br>
+                            $= \\mathbf{i}(${w.y} \\cdot ${v.z} - ${w.z} \\cdot ${v.y}) - \\mathbf{j}(${w.x} \\cdot ${v.z} - ${w.z} \\cdot ${v.x}) + \\mathbf{k}(${w.x} \\cdot ${v.y} - ${w.y} \\cdot ${v.x})$<br>
+                            $= \\langle ${cross.x}, ${cross.y}, ${cross.z} \\rangle$<br><br>
+
+                            <strong>Paso 3: Calcular magnitudes:</strong><br>
+                            $\\|\\vec{w} \\times \\vec{v}\\| = \\sqrt{${cross.x}^2 + ${cross.y}^2 + ${cross.z}^2} = ${crossMag.toFixed(4)}$<br>
+                            $\\|\\vec{v}\\| = \\sqrt{${v.x}^2 + ${v.y}^2 + ${v.z}^2} = ${vMag.toFixed(4)}$<br><br>
+
+                            <strong>Paso 4: Calcular distancia:</strong><br>
+                            $d = \\frac{${crossMag.toFixed(4)}}{${vMag.toFixed(4)}} = \\mathbf{${distance.toFixed(4)}}$ <span style="color:#ff00ff">■</span><br><br>
+
+                            <strong>Punto más cercano en la recta (Q):</strong><br>
+                            $t = \\frac{\\vec{w} \\cdot \\vec{v}}{\\vec{v} \\cdot \\vec{v}} = \\frac{${dotWV.toFixed(2)}}{${dotVV.toFixed(2)}} = ${t.toFixed(4)}$<br>
+                            $Q = P_0 + t\\vec{v} = (${Q.x.toFixed(2)}, ${Q.y.toFixed(2)}, ${Q.z.toFixed(2)})$
+                            </div>
+                        `);
+
+                        legend.innerHTML = `
+                            <div class="legend-item"><div class="color-dot" style="background:#ff5500"></div> Punto P</div>
+                            <div class="legend-item"><div class="color-dot" style="background:#00aaff"></div> Punto P₀ (en recta)</div>
+                            <div class="legend-item"><div class="color-dot" style="background:#00ff00"></div> Vector director v</div>
+                            <div class="legend-item"><div class="color-dot" style="background:#00ffff"></div> Recta L</div>
+                            <div class="legend-item"><div class="color-dot" style="background:#ffff00"></div> Punto Q (más cercano)</div>
+                            <div class="legend-item"><div class="color-dot" style="background:#ff00ff"></div> Distancia (perpendicular)</div>
+                        `;
+                    } else {
+                        // 2D case
+                        this.viz2d.clear();
+
+                        const P2d = { x: P.x, y: P.y };
+                        const P02d = { x: P0.x, y: P0.y };
+                        const v2d = { x: v.x, y: v.y };
+                        const w2d = { x: P2d.x - P02d.x, y: P2d.y - P02d.y };
+
+                        // In 2D: d = |w × v| / |v| where cross product gives scalar (z component)
+                        const crossZ = w2d.x * v2d.y - w2d.y * v2d.x;
+                        const vMag2d = Math.sqrt(v2d.x ** 2 + v2d.y ** 2);
+                        const distance2d = vMag2d === 0 ? 0 : Math.abs(crossZ) / vMag2d;
+
+                        // Closest point Q
+                        const dotWV2d = w2d.x * v2d.x + w2d.y * v2d.y;
+                        const dotVV2d = v2d.x * v2d.x + v2d.y * v2d.y;
+                        const t2d = dotVV2d === 0 ? 0 : dotWV2d / dotVV2d;
+                        const Q2d = {
+                            x: P02d.x + t2d * v2d.x,
+                            y: P02d.y + t2d * v2d.y
+                        };
+
+                        // Draw line
+                        this.viz2d.drawLineThrough(P02d, { x: P02d.x + v2d.x, y: P02d.y + v2d.y }, '#00ffff', true);
+
+                        // Draw points
+                        this.viz2d.drawPoint(P2d, '#ff5500', 'P');
+                        this.viz2d.drawPoint(P02d, '#00aaff', 'P₀');
+                        this.viz2d.drawPoint(Q2d, '#ffff00', 'Q');
+
+                        // Draw direction vector
+                        this.viz2d.drawVector({ ...v2d, startX: P02d.x, startY: P02d.y }, '#00ff00', 'v');
+
+                        // Draw perpendicular
+                        this.viz2d.drawVector({ x: Q2d.x - P2d.x, y: Q2d.y - P2d.y, startX: P2d.x, startY: P2d.y }, '#ff00ff', 'd');
+
+                        this.renderMath(`
+                            <div style="font-family: 'Times New Roman', serif;">
+                            <strong>Datos (2D):</strong><br>
+                            Punto $P = (${P2d.x}, ${P2d.y})$<br>
+                            Recta $L$: pasa por $P_0 = (${P02d.x}, ${P02d.y})$ con dirección $\\vec{v} = \\langle ${v2d.x}, ${v2d.y} \\rangle$<br><br>
+
+                            <strong>Fórmula de Distancia Punto-Recta (2D):</strong><br>
+                            $d(P, L) = \\frac{|\\vec{w} \\times \\vec{v}|}{\\|\\vec{v}\\|}$<br><br>
+
+                            <strong>Paso 1: Calcular $\\vec{w} = P - P_0$:</strong><br>
+                            $\\vec{w} = \\langle ${w2d.x}, ${w2d.y} \\rangle$<br><br>
+
+                            <strong>Paso 2: Producto cruz (componente z):</strong><br>
+                            $\\vec{w} \\times \\vec{v} = (${w2d.x})(${v2d.y}) - (${w2d.y})(${v2d.x}) = ${crossZ}$<br><br>
+
+                            <strong>Paso 3: Calcular distancia:</strong><br>
+                            $d = \\frac{|${crossZ}|}{${vMag2d.toFixed(4)}} = \\mathbf{${distance2d.toFixed(4)}}$ <span style="color:#ff00ff">■</span><br><br>
+
+                            <strong>Punto Q:</strong> $(${Q2d.x.toFixed(2)}, ${Q2d.y.toFixed(2)})$
+                            </div>
+                        `);
+
+                        legend.innerHTML = `
+                            <div class="legend-item"><div class="color-dot" style="background:#ff5500"></div> Punto P</div>
+                            <div class="legend-item"><div class="color-dot" style="background:#00aaff"></div> Punto P₀</div>
+                            <div class="legend-item"><div class="color-dot" style="background:#00ffff"></div> Recta L</div>
+                            <div class="legend-item"><div class="color-dot" style="background:#ff00ff"></div> Distancia</div>
+                        `;
+                    }
+                };
+                break;
+            }
+
+            case 'dist-plane-plane': {
+                titleEl.textContent = 'Distancia entre dos Planos';
+
+                // Initialize state
+                if (!this.distPlanePlaneState) {
+                    this.distPlanePlaneState = {
+                        plane1: { A: 2, B: -1, C: 2, D: -4 },  // 2x - y + 2z - 4 = 0
+                        plane2: { A: 2, B: -1, C: 2, D: 8 }    // 2x - y + 2z + 8 = 0 (parallel)
+                    };
+                }
+
+                canvas2d.classList.add('hidden');
+                canvas3d.classList.remove('hidden');
+                this.currentMode = '3D';
+                if (!this.viz3d) this.viz3d = new Viz3D('canvas-container-3d');
+
+                this.renderInputs(['plane1_coefficients', 'plane2_coefficients', 'axes_toggle']);
+
+                this.updateView = () => {
+                    this.viz3d.clear();
+
+                    const pl1 = this.distPlanePlaneState.plane1;
+                    const pl2 = this.distPlanePlaneState.plane2;
+
+                    // Check if planes are parallel: n1 × n2 = 0
+                    const n1 = { x: pl1.A, y: pl1.B, z: pl1.C };
+                    const n2 = { x: pl2.A, y: pl2.B, z: pl2.C };
+
+                    const cross = {
+                        x: n1.y * n2.z - n1.z * n2.y,
+                        y: n1.z * n2.x - n1.x * n2.z,
+                        z: n1.x * n2.y - n1.y * n2.x
+                    };
+                    const crossMag = Math.sqrt(cross.x ** 2 + cross.y ** 2 + cross.z ** 2);
+                    const areParallel = crossMag < 0.0001;
+
+                    // Normalize plane coefficients for distance calculation
+                    const mag1 = Math.sqrt(pl1.A ** 2 + pl1.B ** 2 + pl1.C ** 2);
+                    const mag2 = Math.sqrt(pl2.A ** 2 + pl2.B ** 2 + pl2.C ** 2);
+
+                    let distance = 0;
+                    let explanation = '';
+
+                    if (areParallel) {
+                        // Planes are parallel - calculate distance
+                        // Normalize both planes to have same normal direction
+                        const D1norm = pl1.D / mag1;
+                        const D2norm = pl2.D / mag2;
+
+                        // Check if normals point in same direction
+                        const dotN = n1.x * n2.x + n1.y * n2.y + n1.z * n2.z;
+                        const sameDir = dotN > 0;
+
+                        if (sameDir) {
+                            distance = Math.abs(D1norm - D2norm);
+                        } else {
+                            distance = Math.abs(D1norm + D2norm);
+                        }
+
+                        // Alternative: pick a point on plane 1, find distance to plane 2
+                        // Find a point on plane 1
+                        let P1 = { x: 0, y: 0, z: 0 };
+                        if (Math.abs(pl1.C) > 0.001) {
+                            P1 = { x: 0, y: 0, z: -pl1.D / pl1.C };
+                        } else if (Math.abs(pl1.B) > 0.001) {
+                            P1 = { x: 0, y: -pl1.D / pl1.B, z: 0 };
+                        } else if (Math.abs(pl1.A) > 0.001) {
+                            P1 = { x: -pl1.D / pl1.A, y: 0, z: 0 };
+                        }
+
+                        // Distance from P1 to plane 2
+                        const num = Math.abs(pl2.A * P1.x + pl2.B * P1.y + pl2.C * P1.z + pl2.D);
+                        distance = num / mag2;
+
+                        explanation = `
+                            <strong>Los planos son PARALELOS</strong><br><br>
+
+                            <strong>Verificación de paralelismo:</strong><br>
+                            $\\vec{n_1} \\times \\vec{n_2} = \\langle ${cross.x.toFixed(2)}, ${cross.y.toFixed(2)}, ${cross.z.toFixed(2)} \\rangle$<br>
+                            $\\|\\vec{n_1} \\times \\vec{n_2}\\| = ${crossMag.toFixed(4)} \\approx 0$ ✓<br><br>
+
+                            <strong>Método: Tomar un punto de $\\pi_1$ y calcular su distancia a $\\pi_2$</strong><br><br>
+
+                            <strong>Paso 1: Encontrar un punto en $\\pi_1$:</strong><br>
+                            $P_1 = (${P1.x.toFixed(2)}, ${P1.y.toFixed(2)}, ${P1.z.toFixed(2)})$<br><br>
+
+                            <strong>Paso 2: Distancia de $P_1$ a $\\pi_2$:</strong><br>
+                            $d = \\frac{|A_2 x + B_2 y + C_2 z + D_2|}{\\sqrt{A_2^2 + B_2^2 + C_2^2}}$<br>
+                            $d = \\frac{|(${pl2.A})(${P1.x.toFixed(2)}) + (${pl2.B})(${P1.y.toFixed(2)}) + (${pl2.C})(${P1.z.toFixed(2)}) + (${pl2.D})|}{${mag2.toFixed(4)}}$<br>
+                            $d = \\frac{${num.toFixed(4)}}{${mag2.toFixed(4)}} = \\mathbf{${distance.toFixed(4)}}$ <span style="color:#00ff00">■</span>
+                        `;
+
+                        // Draw point P1 and perpendicular to plane 2
+                        this.viz3d.drawPoint(P1, 0xffaa00, 'P₁');
+
+                        // Calculate foot of perpendicular on plane 2
+                        const t = (pl2.A * P1.x + pl2.B * P1.y + pl2.C * P1.z + pl2.D) / (mag2 * mag2);
+                        const Q = {
+                            x: P1.x - t * pl2.A,
+                            y: P1.y - t * pl2.B,
+                            z: P1.z - t * pl2.C
+                        };
+
+                        const geoQ = new THREE.SphereGeometry(0.12, 16, 16);
+                        const matQ = new THREE.MeshBasicMaterial({ color: 0x00ff00 });
+                        const sphereQ = new THREE.Mesh(geoQ, matQ);
+                        sphereQ.position.set(Q.x, Q.y, Q.z);
+                        this.viz3d.scene.add(sphereQ);
+                        this.viz3d.vectors.push(sphereQ);
+
+                        // Draw perpendicular line
+                        const perpVec = { x: Q.x - P1.x, y: Q.y - P1.y, z: Q.z - P1.z, startX: P1.x, startY: P1.y, startZ: P1.z };
+                        this.viz3d.drawVector(perpVec, 0x00ff00);
+
+                    } else {
+                        // Planes intersect - distance is 0
+                        distance = 0;
+                        explanation = `
+                            <strong>Los planos NO son paralelos</strong><br><br>
+
+                            <strong>Verificación:</strong><br>
+                            $\\vec{n_1} \\times \\vec{n_2} = \\langle ${cross.x.toFixed(2)}, ${cross.y.toFixed(2)}, ${cross.z.toFixed(2)} \\rangle$<br>
+                            $\\|\\vec{n_1} \\times \\vec{n_2}\\| = ${crossMag.toFixed(4)} \\neq 0$<br><br>
+
+                            <strong>Conclusión:</strong><br>
+                            Los planos se <strong>intersectan</strong> en una recta.<br>
+                            Por lo tanto, la distancia es:<br>
+                            $d = \\mathbf{0}$ <span style="color:#ff5555">■</span><br><br>
+
+                            <em>La recta de intersección tiene dirección:</em><br>
+                            $\\vec{d} = \\vec{n_1} \\times \\vec{n_2} = \\langle ${cross.x.toFixed(2)}, ${cross.y.toFixed(2)}, ${cross.z.toFixed(2)} \\rangle$
+                        `;
+
+                        // Draw intersection line direction
+                        // Find a point on the intersection (solve system)
+                        // This is more complex, we'll just show the direction vector at origin
+                        if (crossMag > 0.001) {
+                            const crossNorm = { x: cross.x / crossMag, y: cross.y / crossMag, z: cross.z / crossMag };
+                            this.viz3d.drawVector({ x: crossNorm.x * 3, y: crossNorm.y * 3, z: crossNorm.z * 3 }, 0xffff00);
+                        }
+                    }
+
+                    // Draw both planes
+                    const drawPlaneFromEq = (pl, color, offset = 0) => {
+                        const planeGeo = new THREE.PlaneGeometry(10, 10);
+                        const planeMat = new THREE.MeshBasicMaterial({
+                            color: color,
+                            side: THREE.DoubleSide,
+                            transparent: true,
+                            opacity: 0.25,
+                            depthWrite: false
+                        });
+                        const planeMesh = new THREE.Mesh(planeGeo, planeMat);
+
+                        // Find center point on plane
+                        const mag = Math.sqrt(pl.A ** 2 + pl.B ** 2 + pl.C ** 2);
+                        let center = { x: 0, y: 0, z: 0 };
+                        if (Math.abs(pl.C) > 0.001) {
+                            center = { x: 0, y: 0, z: -pl.D / pl.C };
+                        } else if (Math.abs(pl.B) > 0.001) {
+                            center = { x: 0, y: -pl.D / pl.B, z: 0 };
+                        } else if (Math.abs(pl.A) > 0.001) {
+                            center = { x: -pl.D / pl.A, y: 0, z: 0 };
+                        }
+
+                        planeMesh.position.set(center.x, center.y, center.z);
+                        const normal = new THREE.Vector3(pl.A, pl.B, pl.C).normalize();
+                        planeMesh.lookAt(center.x + normal.x, center.y + normal.y, center.z + normal.z);
+
+                        this.viz3d.scene.add(planeMesh);
+                        this.viz3d.vectors.push(planeMesh);
+
+                        // Wireframe
+                        const edges = new THREE.EdgesGeometry(planeGeo);
+                        const lineMat = new THREE.LineBasicMaterial({ color: color, opacity: 0.6, transparent: true });
+                        const wireframe = new THREE.LineSegments(edges, lineMat);
+                        planeMesh.add(wireframe);
+
+                        // Normal vector
+                        this.viz3d.drawVector({
+                            x: normal.x * 2, y: normal.y * 2, z: normal.z * 2,
+                            startX: center.x, startY: center.y, startZ: center.z
+                        }, color);
+                    };
+
+                    drawPlaneFromEq(pl1, 0xff5555);
+                    drawPlaneFromEq(pl2, 0x5555ff);
+
+                    this.renderMath(`
+                        <div style="font-family: 'Times New Roman', serif;">
+                        <strong>Datos:</strong><br>
+                        Plano $\\pi_1: ${pl1.A}x ${pl1.B >= 0 ? '+' : ''}${pl1.B}y ${pl1.C >= 0 ? '+' : ''}${pl1.C}z ${pl1.D >= 0 ? '+' : ''}${pl1.D} = 0$<br>
+                        Plano $\\pi_2: ${pl2.A}x ${pl2.B >= 0 ? '+' : ''}${pl2.B}y ${pl2.C >= 0 ? '+' : ''}${pl2.C}z ${pl2.D >= 0 ? '+' : ''}${pl2.D} = 0$<br><br>
+
+                        <strong>Vectores Normales:</strong><br>
+                        $\\vec{n_1} = \\langle ${pl1.A}, ${pl1.B}, ${pl1.C} \\rangle$<br>
+                        $\\vec{n_2} = \\langle ${pl2.A}, ${pl2.B}, ${pl2.C} \\rangle$<br><br>
+
+                        ${explanation}
+                        </div>
+                    `);
+
+                    legend.innerHTML = `
+                        <div class="legend-item"><div class="color-dot" style="background:#ff5555"></div> Plano π₁</div>
+                        <div class="legend-item"><div class="color-dot" style="background:#5555ff"></div> Plano π₂</div>
+                        ${areParallel ? '<div class="legend-item"><div class="color-dot" style="background:#00ff00"></div> Distancia</div>' : '<div class="legend-item"><div class="color-dot" style="background:#ffff00"></div> Dirección intersección</div>'}
+                    `;
+                };
+                break;
+            }
         }
 
         this.updateView();
@@ -1514,6 +2161,109 @@ class App {
             `;
         }
 
+        // NEW: Point P for distance calculations (3D)
+        if (types.includes('point_p_3d')) {
+            const P = this.distPointPlaneState?.point || { x: 2, y: 3, z: 4 };
+            html += `
+                <div class="input-group">
+                    <label style="color:#ff5500;">Punto P</label>
+                    <div class="vector-input">
+                        <span>x</span> ${numInput('dist-p-x', P.x)}
+                        <span>y</span> ${numInput('dist-p-y', P.y)}
+                        <span>z</span> ${numInput('dist-p-z', P.z)}
+                    </div>
+                </div>
+            `;
+        }
+
+        // NEW: Plane coefficients (A, B, C, D)
+        if (types.includes('plane_coefficients')) {
+            const pl = this.distPointPlaneState?.plane || { A: 1, B: 2, C: 2, D: -9 };
+            html += `
+                <div class="input-group">
+                    <label style="color:#0088ff;">Plano π: Ax + By + Cz + D = 0</label>
+                    <div class="vector-input">
+                        <span>A</span> ${numInput('plane-A', pl.A)}
+                        <span>B</span> ${numInput('plane-B', pl.B)}
+                        <span>C</span> ${numInput('plane-C', pl.C)}
+                        <span>D</span> ${numInput('plane-D', pl.D)}
+                    </div>
+                </div>
+            `;
+        }
+
+        // NEW: Point P for point-line distance
+        if (types.includes('point_p_dist')) {
+            const P = this.distPointLineState?.point || { x: 4, y: 5, z: 3 };
+            const is3d = this.dimension === '3D';
+            html += `
+                <div class="input-group">
+                    <label style="color:#ff5500;">Punto P</label>
+                    <div class="vector-input">
+                        <span>x</span> ${numInput('distl-p-x', P.x)}
+                        <span>y</span> ${numInput('distl-p-y', P.y)}
+                        ${is3d ? `<span>z</span> ${numInput('distl-p-z', P.z)}` : ''}
+                    </div>
+                </div>
+            `;
+        }
+
+        // NEW: Line defined by point and direction
+        if (types.includes('line_point_dir')) {
+            const P0 = this.distPointLineState?.linePoint || { x: 1, y: 1, z: 1 };
+            const v = this.distPointLineState?.lineDir || { x: 2, y: 1, z: 2 };
+            const is3d = this.dimension === '3D';
+            html += `
+                <div class="input-group">
+                    <label style="color:#00aaff;">Punto P₀ (en la recta)</label>
+                    <div class="vector-input">
+                        <span>x</span> ${numInput('line-p0-x', P0.x)}
+                        <span>y</span> ${numInput('line-p0-y', P0.y)}
+                        ${is3d ? `<span>z</span> ${numInput('line-p0-z', P0.z)}` : ''}
+                    </div>
+                </div>
+                <div class="input-group">
+                    <label style="color:#00ff00;">Vector director v</label>
+                    <div class="vector-input">
+                        <span>x</span> ${numInput('line-v-x', v.x)}
+                        <span>y</span> ${numInput('line-v-y', v.y)}
+                        ${is3d ? `<span>z</span> ${numInput('line-v-z', v.z)}` : ''}
+                    </div>
+                </div>
+            `;
+        }
+
+        // NEW: Two plane coefficients for plane-plane distance
+        if (types.includes('plane1_coefficients')) {
+            const pl1 = this.distPlanePlaneState?.plane1 || { A: 2, B: -1, C: 2, D: -4 };
+            html += `
+                <div class="input-group">
+                    <label style="color:#ff5555;">Plano π₁: A₁x + B₁y + C₁z + D₁ = 0</label>
+                    <div class="vector-input">
+                        <span>A₁</span> ${numInput('plane1-A', pl1.A)}
+                        <span>B₁</span> ${numInput('plane1-B', pl1.B)}
+                        <span>C₁</span> ${numInput('plane1-C', pl1.C)}
+                        <span>D₁</span> ${numInput('plane1-D', pl1.D)}
+                    </div>
+                </div>
+            `;
+        }
+
+        if (types.includes('plane2_coefficients')) {
+            const pl2 = this.distPlanePlaneState?.plane2 || { A: 2, B: -1, C: 2, D: 8 };
+            html += `
+                <div class="input-group">
+                    <label style="color:#5555ff;">Plano π₂: A₂x + B₂y + C₂z + D₂ = 0</label>
+                    <div class="vector-input">
+                        <span>A₂</span> ${numInput('plane2-A', pl2.A)}
+                        <span>B₂</span> ${numInput('plane2-B', pl2.B)}
+                        <span>C₂</span> ${numInput('plane2-C', pl2.C)}
+                        <span>D₂</span> ${numInput('plane2-D', pl2.D)}
+                    </div>
+                </div>
+            `;
+        }
+
         html += `<button id="btn-calc" class="btn-primary">Calcular / Actualizar</button>`;
         container.innerHTML = html;
 
@@ -1525,9 +2275,7 @@ class App {
             });
         }
 
-        document.getElementById('btn-calc').addEventListener('click', () => {
-            this.handleCalcUpdate();
-        });
+        // btn-calc handled by delegated listener in bindControlEvents.
 
         // Real-time Listeners for Curve View
         if (types.includes('curve_inputs')) {
@@ -1604,6 +2352,7 @@ class App {
 
         if (this.currentView === 'planes-points') {
             if (this.planesState.mode === 'planes') {
+                // Listener for 3D Box checkbox in planes mode
                 const checkBoxPlanes = document.getElementById('check-box-planes');
                 if (checkBoxPlanes) {
                     checkBoxPlanes.addEventListener('change', (e) => {
@@ -1611,6 +2360,7 @@ class App {
                         this.handleCalcUpdate();
                     });
                 }
+
                 ['x', 'y', 'z'].forEach(axis => {
                     const check = document.getElementById(`check-plane-${axis}`);
                     const valInput = document.getElementById(`val-plane-${axis}`);
@@ -1845,6 +2595,64 @@ class App {
                 }
             }
         }
+
+        // Read Distance Point-Plane inputs
+        const distPx = document.getElementById('dist-p-x');
+        if (distPx && this.distPointPlaneState) {
+            this.distPointPlaneState.point.x = parseFloat(distPx.value) || 0;
+            this.distPointPlaneState.point.y = parseFloat(document.getElementById('dist-p-y').value) || 0;
+            this.distPointPlaneState.point.z = parseFloat(document.getElementById('dist-p-z').value) || 0;
+        }
+
+        const planeA = document.getElementById('plane-A');
+        if (planeA && this.distPointPlaneState) {
+            this.distPointPlaneState.plane.A = parseFloat(planeA.value) || 0;
+            this.distPointPlaneState.plane.B = parseFloat(document.getElementById('plane-B').value) || 0;
+            this.distPointPlaneState.plane.C = parseFloat(document.getElementById('plane-C').value) || 0;
+            this.distPointPlaneState.plane.D = parseFloat(document.getElementById('plane-D').value) || 0;
+        }
+
+        // Read Distance Point-Line inputs
+        const distlPx = document.getElementById('distl-p-x');
+        if (distlPx && this.distPointLineState) {
+            this.distPointLineState.point.x = parseFloat(distlPx.value) || 0;
+            this.distPointLineState.point.y = parseFloat(document.getElementById('distl-p-y').value) || 0;
+            const distlPz = document.getElementById('distl-p-z');
+            if (distlPz) this.distPointLineState.point.z = parseFloat(distlPz.value) || 0;
+        }
+
+        const lineP0x = document.getElementById('line-p0-x');
+        if (lineP0x && this.distPointLineState) {
+            this.distPointLineState.linePoint.x = parseFloat(lineP0x.value) || 0;
+            this.distPointLineState.linePoint.y = parseFloat(document.getElementById('line-p0-y').value) || 0;
+            const lineP0z = document.getElementById('line-p0-z');
+            if (lineP0z) this.distPointLineState.linePoint.z = parseFloat(lineP0z.value) || 0;
+        }
+
+        const lineVx = document.getElementById('line-v-x');
+        if (lineVx && this.distPointLineState) {
+            this.distPointLineState.lineDir.x = parseFloat(lineVx.value) || 0;
+            this.distPointLineState.lineDir.y = parseFloat(document.getElementById('line-v-y').value) || 0;
+            const lineVz = document.getElementById('line-v-z');
+            if (lineVz) this.distPointLineState.lineDir.z = parseFloat(lineVz.value) || 0;
+        }
+
+        // Read Distance Plane-Plane inputs
+        const plane1A = document.getElementById('plane1-A');
+        if (plane1A && this.distPlanePlaneState) {
+            this.distPlanePlaneState.plane1.A = parseFloat(plane1A.value) || 0;
+            this.distPlanePlaneState.plane1.B = parseFloat(document.getElementById('plane1-B').value) || 0;
+            this.distPlanePlaneState.plane1.C = parseFloat(document.getElementById('plane1-C').value) || 0;
+            this.distPlanePlaneState.plane1.D = parseFloat(document.getElementById('plane1-D').value) || 0;
+        }
+
+        const plane2A = document.getElementById('plane2-A');
+        if (plane2A && this.distPlanePlaneState) {
+            this.distPlanePlaneState.plane2.A = parseFloat(plane2A.value) || 0;
+            this.distPlanePlaneState.plane2.B = parseFloat(document.getElementById('plane2-B').value) || 0;
+            this.distPlanePlaneState.plane2.C = parseFloat(document.getElementById('plane2-C').value) || 0;
+            this.distPlanePlaneState.plane2.D = parseFloat(document.getElementById('plane2-D').value) || 0;
+        }
     }
 
     applyViewScales() {
@@ -1884,4 +2692,12 @@ class App {
         }, 100); // 100ms delay
     }
 }
-window.app = new App();
+function bootApp() {
+    window.app = new App();
+}
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', bootApp);
+} else {
+    bootApp();
+}
