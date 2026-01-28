@@ -1841,6 +1841,192 @@ class App {
                 };
                 break;
             }
+
+            case 'lab-2d': {
+                titleEl.textContent = 'Laboratorio Interactivo 2D';
+
+                // Initialize lab state
+                if (!this.lab2dState) {
+                    this.lab2dState = {
+                        objects: [],
+                        nextId: 1,
+                        showBasis: true,
+                        selectedCalc: 'none',
+                        selectedObjects: []
+                    };
+                }
+
+                canvas3d.classList.add('hidden');
+                canvas2d.classList.remove('hidden');
+                this.currentMode = '2D';
+                this.viz2d.setScale(40);
+
+                this.renderLabControls('2D');
+
+                this.updateView = () => {
+                    this.viz2d.clear();
+
+                    // Draw canonical basis if enabled
+                    if (this.lab2dState.showBasis) {
+                        this.viz2d.drawVector({ x: 1, y: 0 }, '#ffaa00', 'i', { width: 2 });
+                        this.viz2d.drawVector({ x: 0, y: 1 }, '#00aaff', 'j', { width: 2 });
+                    }
+
+                    const colors = ['#ff5555', '#55ff55', '#5555ff', '#ffff55', '#ff55ff', '#55ffff', '#ff8800', '#88ff00', '#0088ff', '#ff0088'];
+
+                    // Draw all objects
+                    this.lab2dState.objects.forEach((obj, idx) => {
+                        const color = colors[idx % colors.length];
+
+                        switch (obj.type) {
+                            case 'point':
+                                this.viz2d.drawPoint({ x: obj.x, y: obj.y }, color, obj.label || `P${obj.id}`);
+                                break;
+
+                            case 'vector':
+                                this.viz2d.drawVector({
+                                    x: obj.vx, y: obj.vy,
+                                    startX: obj.ox || 0, startY: obj.oy || 0
+                                }, color, obj.label || `v${obj.id}`);
+                                break;
+
+                            case 'segment':
+                                // Draw as vector from p1 to p2
+                                this.viz2d.drawVector({
+                                    x: obj.x2 - obj.x1, y: obj.y2 - obj.y1,
+                                    startX: obj.x1, startY: obj.y1
+                                }, color, obj.label || `S${obj.id}`, { width: 2 });
+                                this.viz2d.drawPoint({ x: obj.x1, y: obj.y1 }, color, 'A');
+                                this.viz2d.drawPoint({ x: obj.x2, y: obj.y2 }, color, 'B');
+                                break;
+
+                            case 'line':
+                                // Line through point with direction
+                                const p1 = { x: obj.px, y: obj.py };
+                                const p2 = { x: obj.px + obj.dx, y: obj.py + obj.dy };
+                                this.viz2d.drawLineThrough(p1, p2, color, true);
+                                this.viz2d.drawVector({ x: obj.dx, y: obj.dy, startX: obj.px, startY: obj.py }, color, obj.label || `L${obj.id}`, { width: 1 });
+                                break;
+                        }
+                    });
+
+                    // Perform selected calculation
+                    this.performLabCalculation('2D');
+                };
+                break;
+            }
+
+            case 'lab-3d': {
+                titleEl.textContent = 'Laboratorio Interactivo 3D';
+
+                // Initialize lab state
+                if (!this.lab3dState) {
+                    this.lab3dState = {
+                        objects: [],
+                        nextId: 1,
+                        showBasis: true,
+                        selectedCalc: 'none',
+                        selectedObjects: []
+                    };
+                }
+
+                canvas2d.classList.add('hidden');
+                canvas3d.classList.remove('hidden');
+                this.currentMode = '3D';
+                if (!this.viz3d) this.viz3d = new Viz3D('canvas-container-3d');
+
+                this.renderLabControls('3D');
+
+                this.updateView = () => {
+                    this.viz3d.clear();
+
+                    // Draw canonical basis if enabled
+                    if (this.lab3dState.showBasis) {
+                        this.viz3d.drawVector({ x: 1, y: 0, z: 0 }, 0xffaa00); // i
+                        this.viz3d.drawVector({ x: 0, y: 1, z: 0 }, 0x00aaff); // j
+                        this.viz3d.drawVector({ x: 0, y: 0, z: 1 }, 0xaa00ff); // k
+                    }
+
+                    const colors = [0xff5555, 0x55ff55, 0x5555ff, 0xffff55, 0xff55ff, 0x55ffff, 0xff8800, 0x88ff00, 0x0088ff, 0xff0088];
+
+                    // Draw all objects
+                    this.lab3dState.objects.forEach((obj, idx) => {
+                        const color = colors[idx % colors.length];
+
+                        switch (obj.type) {
+                            case 'point':
+                                this.viz3d.drawPoint({ x: obj.x, y: obj.y, z: obj.z }, color, obj.label);
+                                break;
+
+                            case 'vector':
+                                this.viz3d.drawVector({
+                                    x: obj.vx, y: obj.vy, z: obj.vz,
+                                    startX: obj.ox || 0, startY: obj.oy || 0, startZ: obj.oz || 0
+                                }, color);
+                                break;
+
+                            case 'segment':
+                                this.viz3d.drawVector({
+                                    x: obj.x2 - obj.x1, y: obj.y2 - obj.y1, z: obj.z2 - obj.z1,
+                                    startX: obj.x1, startY: obj.y1, startZ: obj.z1
+                                }, color);
+                                const geoA = new THREE.SphereGeometry(0.1, 8, 8);
+                                const matA = new THREE.MeshBasicMaterial({ color: color });
+                                const sA = new THREE.Mesh(geoA, matA);
+                                sA.position.set(obj.x1, obj.y1, obj.z1);
+                                this.viz3d.scene.add(sA);
+                                this.viz3d.vectors.push(sA);
+                                const sB = new THREE.Mesh(geoA.clone(), matA);
+                                sB.position.set(obj.x2, obj.y2, obj.z2);
+                                this.viz3d.scene.add(sB);
+                                this.viz3d.vectors.push(sB);
+                                break;
+
+                            case 'line':
+                                const lp1 = { x: obj.px, y: obj.py, z: obj.pz };
+                                const lp2 = { x: obj.px + obj.dx, y: obj.py + obj.dy, z: obj.pz + obj.dz };
+                                this.viz3d.drawLineThrough(lp1, lp2, color, 0.7);
+                                this.viz3d.drawVector({
+                                    x: obj.dx, y: obj.dy, z: obj.dz,
+                                    startX: obj.px, startY: obj.py, startZ: obj.pz
+                                }, color);
+                                break;
+
+                            case 'plane':
+                                // Draw plane Ax + By + Cz + D = 0
+                                const mag = Math.sqrt(obj.A ** 2 + obj.B ** 2 + obj.C ** 2);
+                                if (mag < 0.001) break;
+                                let center = { x: 0, y: 0, z: 0 };
+                                if (Math.abs(obj.C) > 0.001) center.z = -obj.D / obj.C;
+                                else if (Math.abs(obj.B) > 0.001) center.y = -obj.D / obj.B;
+                                else if (Math.abs(obj.A) > 0.001) center.x = -obj.D / obj.A;
+
+                                const plGeo = new THREE.PlaneGeometry(8, 8);
+                                const plMat = new THREE.MeshBasicMaterial({
+                                    color: color, side: THREE.DoubleSide,
+                                    transparent: true, opacity: 0.25, depthWrite: false
+                                });
+                                const plMesh = new THREE.Mesh(plGeo, plMat);
+                                plMesh.position.set(center.x, center.y, center.z);
+                                const normal = new THREE.Vector3(obj.A, obj.B, obj.C).normalize();
+                                plMesh.lookAt(center.x + normal.x, center.y + normal.y, center.z + normal.z);
+                                this.viz3d.scene.add(plMesh);
+                                this.viz3d.vectors.push(plMesh);
+
+                                // Draw normal
+                                this.viz3d.drawVector({
+                                    x: normal.x * 2, y: normal.y * 2, z: normal.z * 2,
+                                    startX: center.x, startY: center.y, startZ: center.z
+                                }, color);
+                                break;
+                        }
+                    });
+
+                    // Perform selected calculation
+                    this.performLabCalculation('3D');
+                };
+                break;
+            }
         }
 
         this.updateView();
@@ -2690,6 +2876,517 @@ class App {
         this.mathJaxTimeout = setTimeout(() => {
             if (window.MathJax && window.MathJax.typesetPromise) window.MathJax.typesetPromise();
         }, 100); // 100ms delay
+    }
+
+    renderLabControls(dim) {
+        const container = document.getElementById('dynamic-controls');
+        const state = dim === '2D' ? this.lab2dState : this.lab3dState;
+        const is3d = dim === '3D';
+
+        const objectTypes = is3d
+            ? [
+                { value: 'point', label: 'Punto' },
+                { value: 'vector', label: 'Vector' },
+                { value: 'segment', label: 'Segmento' },
+                { value: 'line', label: 'Recta' },
+                { value: 'plane', label: 'Plano' }
+            ]
+            : [
+                { value: 'point', label: 'Punto' },
+                { value: 'vector', label: 'Vector' },
+                { value: 'segment', label: 'Segmento' },
+                { value: 'line', label: 'Recta' }
+            ];
+
+        const calcTypes = is3d
+            ? [
+                { value: 'none', label: '-- Seleccionar cálculo --' },
+                { value: 'dist-points', label: 'Distancia entre Puntos' },
+                { value: 'dist-point-line', label: 'Distancia Punto-Recta' },
+                { value: 'dist-point-plane', label: 'Distancia Punto-Plano' },
+                { value: 'dist-lines', label: 'Distancia entre Rectas' },
+                { value: 'angle-vectors', label: 'Ángulo entre Vectores' },
+                { value: 'angle-lines', label: 'Ángulo entre Rectas' },
+                { value: 'proj-vector', label: 'Proyección de Vector sobre Eje' }
+            ]
+            : [
+                { value: 'none', label: '-- Seleccionar cálculo --' },
+                { value: 'dist-points', label: 'Distancia entre Puntos' },
+                { value: 'dist-point-line', label: 'Distancia Punto-Recta' },
+                { value: 'dist-lines', label: 'Distancia entre Rectas Paralelas' },
+                { value: 'angle-segments', label: 'Ángulo entre Segmentos' },
+                { value: 'angle-vectors', label: 'Ángulo entre Vectores' },
+                { value: 'angle-lines', label: 'Ángulo entre Rectas' },
+                { value: 'proj-vector', label: 'Proyección de Vector sobre Eje' }
+            ];
+
+        let html = `
+            <div class="input-group" style="background:rgba(0,242,255,0.1); padding:10px; border-radius:8px; margin-bottom:15px;">
+                <label style="color:#00f2ff; font-weight:bold;"><i class="fa-solid fa-plus-circle"></i> Agregar Objeto</label>
+                <div style="display:flex; gap:10px; margin-top:8px;">
+                    <select id="lab-obj-type" style="flex:1; padding:8px; background:#0a0b1e; color:white; border:1px solid #333; border-radius:6px;">
+                        ${objectTypes.map(t => `<option value="${t.value}">${t.label}</option>`).join('')}
+                    </select>
+                    <button id="btn-add-obj" style="padding:8px 15px; background:#00f2ff; color:#000; border:none; border-radius:6px; cursor:pointer; font-weight:bold;">+ Agregar</button>
+                </div>
+            </div>
+
+            <div id="lab-obj-inputs" class="input-group" style="background:rgba(255,255,255,0.05); padding:10px; border-radius:8px; margin-bottom:15px;">
+                <!-- Dynamic inputs based on selected type -->
+            </div>
+
+            <div class="input-group">
+                <label style="color:#ffaa00;"><i class="fa-solid fa-list"></i> Objetos (${state.objects.length})</label>
+                <div id="lab-objects-list" style="max-height:150px; overflow-y:auto; background:#0a0b1e; border-radius:6px; padding:5px;">
+                    ${state.objects.length === 0 ? '<p style="color:#666; text-align:center; padding:10px;">No hay objetos</p>' : ''}
+                    ${state.objects.map((obj, idx) => `
+                        <div style="display:flex; justify-content:space-between; align-items:center; padding:5px 8px; border-bottom:1px solid #222;">
+                            <span style="color:${['#ff5555', '#55ff55', '#5555ff', '#ffff55', '#ff55ff', '#55ffff'][idx % 6]};">
+                                <input type="checkbox" class="lab-obj-select" data-id="${obj.id}" ${state.selectedObjects.includes(obj.id) ? 'checked' : ''}>
+                                ${obj.type.toUpperCase()} #${obj.id}
+                            </span>
+                            <button class="btn-del-obj" data-id="${obj.id}" style="background:#ff3355; color:white; border:none; padding:2px 8px; border-radius:4px; cursor:pointer; font-size:0.8em;">✕</button>
+                        </div>
+                    `).join('')}
+                </div>
+            </div>
+
+            <div class="input-group" style="background:rgba(255,170,0,0.1); padding:10px; border-radius:8px; margin-bottom:15px;">
+                <label style="color:#ffaa00; font-weight:bold;"><i class="fa-solid fa-calculator"></i> Calcular</label>
+                <select id="lab-calc-type" style="width:100%; padding:8px; background:#0a0b1e; color:white; border:1px solid #333; border-radius:6px; margin-top:8px;">
+                    ${calcTypes.map(t => `<option value="${t.value}" ${state.selectedCalc === t.value ? 'selected' : ''}>${t.label}</option>`).join('')}
+                </select>
+                <p style="font-size:0.75em; color:#888; margin-top:5px;">Selecciona objetos con los checkboxes para incluirlos en el cálculo.</p>
+            </div>
+
+            <div class="input-group" style="display:flex; align-items:center; gap:10px;">
+                <input type="checkbox" id="lab-show-basis" ${state.showBasis ? 'checked' : ''}>
+                <label for="lab-show-basis" style="margin:0; cursor:pointer;">Mostrar Base Canónica (${is3d ? 'i, j, k' : 'i, j'})</label>
+            </div>
+
+            <button id="btn-lab-clear" style="width:100%; padding:10px; background:#ff3355; color:white; border:none; border-radius:8px; cursor:pointer; margin-top:10px;">
+                <i class="fa-solid fa-trash"></i> Limpiar Todo
+            </button>
+        `;
+
+        container.innerHTML = html;
+
+        // Update object input fields based on type
+        this.updateLabObjectInputs(dim);
+
+        // Bind events
+        document.getElementById('lab-obj-type').addEventListener('change', () => this.updateLabObjectInputs(dim));
+
+        document.getElementById('btn-add-obj').addEventListener('click', () => this.addLabObject(dim));
+
+        document.getElementById('lab-show-basis').addEventListener('change', (e) => {
+            state.showBasis = e.target.checked;
+            this.handleCalcUpdate();
+        });
+
+        document.getElementById('lab-calc-type').addEventListener('change', (e) => {
+            state.selectedCalc = e.target.value;
+            this.handleCalcUpdate();
+        });
+
+        document.getElementById('btn-lab-clear').addEventListener('click', () => {
+            state.objects = [];
+            state.nextId = 1;
+            state.selectedObjects = [];
+            this.renderLabControls(dim);
+            this.handleCalcUpdate();
+        });
+
+        // Delete buttons
+        document.querySelectorAll('.btn-del-obj').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                const id = parseInt(e.target.dataset.id);
+                state.objects = state.objects.filter(o => o.id !== id);
+                state.selectedObjects = state.selectedObjects.filter(sid => sid !== id);
+                this.renderLabControls(dim);
+                this.handleCalcUpdate();
+            });
+        });
+
+        // Selection checkboxes
+        document.querySelectorAll('.lab-obj-select').forEach(cb => {
+            cb.addEventListener('change', (e) => {
+                const id = parseInt(e.target.dataset.id);
+                if (e.target.checked) {
+                    if (!state.selectedObjects.includes(id)) state.selectedObjects.push(id);
+                } else {
+                    state.selectedObjects = state.selectedObjects.filter(sid => sid !== id);
+                }
+                this.handleCalcUpdate();
+            });
+        });
+    }
+
+    updateLabObjectInputs(dim) {
+        const type = document.getElementById('lab-obj-type').value;
+        const container = document.getElementById('lab-obj-inputs');
+        const is3d = dim === '3D';
+
+        let html = '';
+        const numInput = (id, val, label) => `<span>${label}</span><input type="number" id="${id}" value="${val}" step="0.5" style="width:50px;">`;
+
+        switch (type) {
+            case 'point':
+                html = `
+                    <label>Coordenadas del Punto:</label>
+                    <div class="vector-input">
+                        ${numInput('lab-px', 1, 'x')}
+                        ${numInput('lab-py', 2, 'y')}
+                        ${is3d ? numInput('lab-pz', 1, 'z') : ''}
+                    </div>
+                `;
+                break;
+
+            case 'vector':
+                html = `
+                    <label>Componentes del Vector:</label>
+                    <div class="vector-input">
+                        ${numInput('lab-vx', 3, 'vx')}
+                        ${numInput('lab-vy', 2, 'vy')}
+                        ${is3d ? numInput('lab-vz', 1, 'vz') : ''}
+                    </div>
+                    <label style="margin-top:8px;">Origen (opcional):</label>
+                    <div class="vector-input">
+                        ${numInput('lab-ox', 0, 'ox')}
+                        ${numInput('lab-oy', 0, 'oy')}
+                        ${is3d ? numInput('lab-oz', 0, 'oz') : ''}
+                    </div>
+                `;
+                break;
+
+            case 'segment':
+                html = `
+                    <label>Punto Inicial (A):</label>
+                    <div class="vector-input">
+                        ${numInput('lab-x1', 0, 'x₁')}
+                        ${numInput('lab-y1', 0, 'y₁')}
+                        ${is3d ? numInput('lab-z1', 0, 'z₁') : ''}
+                    </div>
+                    <label style="margin-top:8px;">Punto Final (B):</label>
+                    <div class="vector-input">
+                        ${numInput('lab-x2', 3, 'x₂')}
+                        ${numInput('lab-y2', 2, 'y₂')}
+                        ${is3d ? numInput('lab-z2', 1, 'z₂') : ''}
+                    </div>
+                `;
+                break;
+
+            case 'line':
+                html = `
+                    <label>Punto en la Recta:</label>
+                    <div class="vector-input">
+                        ${numInput('lab-lpx', 1, 'px')}
+                        ${numInput('lab-lpy', 1, 'py')}
+                        ${is3d ? numInput('lab-lpz', 0, 'pz') : ''}
+                    </div>
+                    <label style="margin-top:8px;">Vector Director:</label>
+                    <div class="vector-input">
+                        ${numInput('lab-ldx', 2, 'dx')}
+                        ${numInput('lab-ldy', 1, 'dy')}
+                        ${is3d ? numInput('lab-ldz', 1, 'dz') : ''}
+                    </div>
+                `;
+                break;
+
+            case 'plane':
+                html = `
+                    <label>Ecuación: Ax + By + Cz + D = 0</label>
+                    <div class="vector-input">
+                        ${numInput('lab-pA', 1, 'A')}
+                        ${numInput('lab-pB', 1, 'B')}
+                        ${numInput('lab-pC', 1, 'C')}
+                        ${numInput('lab-pD', -3, 'D')}
+                    </div>
+                `;
+                break;
+        }
+
+        container.innerHTML = html;
+    }
+
+    addLabObject(dim) {
+        const type = document.getElementById('lab-obj-type').value;
+        const state = dim === '2D' ? this.lab2dState : this.lab3dState;
+        const is3d = dim === '3D';
+
+        const getVal = (id) => parseFloat(document.getElementById(id)?.value) || 0;
+
+        let obj = { id: state.nextId++, type };
+
+        switch (type) {
+            case 'point':
+                obj.x = getVal('lab-px');
+                obj.y = getVal('lab-py');
+                if (is3d) obj.z = getVal('lab-pz');
+                break;
+
+            case 'vector':
+                obj.vx = getVal('lab-vx');
+                obj.vy = getVal('lab-vy');
+                obj.ox = getVal('lab-ox');
+                obj.oy = getVal('lab-oy');
+                if (is3d) {
+                    obj.vz = getVal('lab-vz');
+                    obj.oz = getVal('lab-oz');
+                }
+                break;
+
+            case 'segment':
+                obj.x1 = getVal('lab-x1');
+                obj.y1 = getVal('lab-y1');
+                obj.x2 = getVal('lab-x2');
+                obj.y2 = getVal('lab-y2');
+                if (is3d) {
+                    obj.z1 = getVal('lab-z1');
+                    obj.z2 = getVal('lab-z2');
+                }
+                break;
+
+            case 'line':
+                obj.px = getVal('lab-lpx');
+                obj.py = getVal('lab-lpy');
+                obj.dx = getVal('lab-ldx');
+                obj.dy = getVal('lab-ldy');
+                if (is3d) {
+                    obj.pz = getVal('lab-lpz');
+                    obj.dz = getVal('lab-ldz');
+                }
+                break;
+
+            case 'plane':
+                obj.A = getVal('lab-pA');
+                obj.B = getVal('lab-pB');
+                obj.C = getVal('lab-pC');
+                obj.D = getVal('lab-pD');
+                break;
+        }
+
+        state.objects.push(obj);
+        this.renderLabControls(dim);
+        this.handleCalcUpdate();
+    }
+
+    performLabCalculation(dim) {
+        const state = dim === '2D' ? this.lab2dState : this.lab3dState;
+        const calcType = state.selectedCalc;
+        const selected = state.selectedObjects;
+        const objects = state.objects.filter(o => selected.includes(o.id));
+
+        let result = '';
+
+        if (calcType === 'none' || objects.length === 0) {
+            this.renderMath(`<p style="color:#888;">Agrega objetos y selecciona un cálculo para ver los resultados.</p>`);
+            return;
+        }
+
+        switch (calcType) {
+            case 'dist-points': {
+                const points = objects.filter(o => o.type === 'point');
+                if (points.length < 2) {
+                    result = '<p style="color:#ff8800;">Selecciona al menos 2 puntos.</p>';
+                } else {
+                    const p1 = points[0], p2 = points[1];
+                    const dx = p2.x - p1.x, dy = p2.y - p1.y;
+                    const dz = (p2.z || 0) - (p1.z || 0);
+                    const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+                    result = `
+                        <strong>Distancia entre Puntos:</strong><br>
+                        $P_1 = (${p1.x}, ${p1.y}${dim === '3D' ? `, ${p1.z}` : ''})$<br>
+                        $P_2 = (${p2.x}, ${p2.y}${dim === '3D' ? `, ${p2.z}` : ''})$<br><br>
+                        $d = \\sqrt{(${dx})^2 + (${dy})^2 ${dim === '3D' ? `+ (${dz})^2` : ''}}$<br>
+                        $d = \\sqrt{${(dx * dx + dy * dy + dz * dz).toFixed(2)}} = \\mathbf{${dist.toFixed(4)}}$
+                    `;
+                }
+                break;
+            }
+
+            case 'dist-point-line': {
+                const points = objects.filter(o => o.type === 'point');
+                const lines = objects.filter(o => o.type === 'line');
+                if (points.length < 1 || lines.length < 1) {
+                    result = '<p style="color:#ff8800;">Selecciona 1 punto y 1 recta.</p>';
+                } else {
+                    const P = points[0], L = lines[0];
+                    const w = { x: P.x - L.px, y: P.y - L.py, z: (P.z || 0) - (L.pz || 0) };
+                    const v = { x: L.dx, y: L.dy, z: L.dz || 0 };
+                    const cross = {
+                        x: w.y * v.z - w.z * v.y,
+                        y: w.z * v.x - w.x * v.z,
+                        z: w.x * v.y - w.y * v.x
+                    };
+                    const crossMag = Math.sqrt(cross.x ** 2 + cross.y ** 2 + cross.z ** 2);
+                    const vMag = Math.sqrt(v.x ** 2 + v.y ** 2 + v.z ** 2);
+                    const dist = vMag === 0 ? 0 : crossMag / vMag;
+                    result = `
+                        <strong>Distancia Punto-Recta:</strong><br>
+                        $P = (${P.x}, ${P.y}${dim === '3D' ? `, ${P.z || 0}` : ''})$<br>
+                        Recta: $P_0 = (${L.px}, ${L.py}${dim === '3D' ? `, ${L.pz || 0}` : ''})$, $\\vec{v} = \\langle ${L.dx}, ${L.dy}${dim === '3D' ? `, ${L.dz || 0}` : ''} \\rangle$<br><br>
+                        $d = \\frac{\\|\\vec{w} \\times \\vec{v}\\|}{\\|\\vec{v}\\|} = \\frac{${crossMag.toFixed(4)}}{${vMag.toFixed(4)}} = \\mathbf{${dist.toFixed(4)}}$
+                    `;
+                }
+                break;
+            }
+
+            case 'dist-point-plane': {
+                const points = objects.filter(o => o.type === 'point');
+                const planes = objects.filter(o => o.type === 'plane');
+                if (points.length < 1 || planes.length < 1) {
+                    result = '<p style="color:#ff8800;">Selecciona 1 punto y 1 plano.</p>';
+                } else {
+                    const P = points[0], pl = planes[0];
+                    const num = Math.abs(pl.A * P.x + pl.B * P.y + pl.C * (P.z || 0) + pl.D);
+                    const den = Math.sqrt(pl.A ** 2 + pl.B ** 2 + pl.C ** 2);
+                    const dist = den === 0 ? 0 : num / den;
+                    result = `
+                        <strong>Distancia Punto-Plano:</strong><br>
+                        $P = (${P.x}, ${P.y}, ${P.z || 0})$<br>
+                        Plano: $${pl.A}x + ${pl.B}y + ${pl.C}z + ${pl.D} = 0$<br><br>
+                        $d = \\frac{|${pl.A}(${P.x}) + ${pl.B}(${P.y}) + ${pl.C}(${P.z || 0}) + ${pl.D}|}{\\sqrt{${pl.A}^2 + ${pl.B}^2 + ${pl.C}^2}}$<br>
+                        $d = \\frac{${num.toFixed(4)}}{${den.toFixed(4)}} = \\mathbf{${dist.toFixed(4)}}$
+                    `;
+                }
+                break;
+            }
+
+            case 'angle-vectors':
+            case 'angle-segments': {
+                const vecs = objects.filter(o => o.type === 'vector' || o.type === 'segment');
+                if (vecs.length < 2) {
+                    result = '<p style="color:#ff8800;">Selecciona al menos 2 vectores o segmentos.</p>';
+                } else {
+                    const getDir = (obj) => {
+                        if (obj.type === 'vector') return { x: obj.vx, y: obj.vy, z: obj.vz || 0 };
+                        return { x: obj.x2 - obj.x1, y: obj.y2 - obj.y1, z: (obj.z2 || 0) - (obj.z1 || 0) };
+                    };
+                    const u = getDir(vecs[0]), v = getDir(vecs[1]);
+                    const dot = u.x * v.x + u.y * v.y + u.z * v.z;
+                    const magU = Math.sqrt(u.x ** 2 + u.y ** 2 + u.z ** 2);
+                    const magV = Math.sqrt(v.x ** 2 + v.y ** 2 + v.z ** 2);
+                    const cosTheta = (magU * magV) === 0 ? 0 : dot / (magU * magV);
+                    const theta = Math.acos(Math.min(Math.max(cosTheta, -1), 1)) * 180 / Math.PI;
+                    result = `
+                        <strong>Ángulo entre Vectores:</strong><br>
+                        $\\vec{u} = \\langle ${u.x}, ${u.y}${dim === '3D' ? `, ${u.z}` : ''} \\rangle$<br>
+                        $\\vec{v} = \\langle ${v.x}, ${v.y}${dim === '3D' ? `, ${v.z}` : ''} \\rangle$<br><br>
+                        $\\cos\\theta = \\frac{\\vec{u} \\cdot \\vec{v}}{\\|\\vec{u}\\|\\|\\vec{v}\\|} = \\frac{${dot.toFixed(4)}}{(${magU.toFixed(4)})(${magV.toFixed(4)})} = ${cosTheta.toFixed(4)}$<br>
+                        $\\theta = \\arccos(${cosTheta.toFixed(4)}) = \\mathbf{${theta.toFixed(2)}°}$
+                    `;
+
+                    // Draw angle arc in 2D
+                    if (dim === '2D') {
+                        this.viz2d.drawAngleBetween(u, v, '#ffff00');
+                    }
+                }
+                break;
+            }
+
+            case 'angle-lines': {
+                const lines = objects.filter(o => o.type === 'line');
+                if (lines.length < 2) {
+                    result = '<p style="color:#ff8800;">Selecciona al menos 2 rectas.</p>';
+                } else {
+                    const u = { x: lines[0].dx, y: lines[0].dy, z: lines[0].dz || 0 };
+                    const v = { x: lines[1].dx, y: lines[1].dy, z: lines[1].dz || 0 };
+                    const dot = u.x * v.x + u.y * v.y + u.z * v.z;
+                    const magU = Math.sqrt(u.x ** 2 + u.y ** 2 + u.z ** 2);
+                    const magV = Math.sqrt(v.x ** 2 + v.y ** 2 + v.z ** 2);
+                    const cosTheta = (magU * magV) === 0 ? 0 : Math.abs(dot) / (magU * magV);
+                    const theta = Math.acos(Math.min(Math.max(cosTheta, -1), 1)) * 180 / Math.PI;
+                    result = `
+                        <strong>Ángulo entre Rectas:</strong><br>
+                        $\\vec{d_1} = \\langle ${u.x}, ${u.y}${dim === '3D' ? `, ${u.z}` : ''} \\rangle$<br>
+                        $\\vec{d_2} = \\langle ${v.x}, ${v.y}${dim === '3D' ? `, ${v.z}` : ''} \\rangle$<br><br>
+                        $\\cos\\theta = \\frac{|\\vec{d_1} \\cdot \\vec{d_2}|}{\\|\\vec{d_1}\\|\\|\\vec{d_2}\\|} = ${cosTheta.toFixed(4)}$<br>
+                        $\\theta = \\mathbf{${theta.toFixed(2)}°}$
+                    `;
+                }
+                break;
+            }
+
+            case 'dist-lines': {
+                const lines = objects.filter(o => o.type === 'line');
+                if (lines.length < 2) {
+                    result = '<p style="color:#ff8800;">Selecciona al menos 2 rectas.</p>';
+                } else {
+                    const L1 = lines[0], L2 = lines[1];
+                    const d1 = { x: L1.dx, y: L1.dy, z: L1.dz || 0 };
+                    const d2 = { x: L2.dx, y: L2.dy, z: L2.dz || 0 };
+                    const cross = {
+                        x: d1.y * d2.z - d1.z * d2.y,
+                        y: d1.z * d2.x - d1.x * d2.z,
+                        z: d1.x * d2.y - d1.y * d2.x
+                    };
+                    const crossMag = Math.sqrt(cross.x ** 2 + cross.y ** 2 + cross.z ** 2);
+
+                    if (crossMag < 0.0001) {
+                        // Parallel lines - calculate distance
+                        const w = { x: L2.px - L1.px, y: L2.py - L1.py, z: (L2.pz || 0) - (L1.pz || 0) };
+                        const crossW = {
+                            x: w.y * d1.z - w.z * d1.y,
+                            y: w.z * d1.x - w.x * d1.z,
+                            z: w.x * d1.y - w.y * d1.x
+                        };
+                        const crossWMag = Math.sqrt(crossW.x ** 2 + crossW.y ** 2 + crossW.z ** 2);
+                        const d1Mag = Math.sqrt(d1.x ** 2 + d1.y ** 2 + d1.z ** 2);
+                        const dist = d1Mag === 0 ? 0 : crossWMag / d1Mag;
+                        result = `
+                            <strong>Distancia entre Rectas Paralelas:</strong><br>
+                            Las rectas son paralelas.<br>
+                            $d = \\frac{\\|\\vec{w} \\times \\vec{d_1}\\|}{\\|\\vec{d_1}\\|} = \\mathbf{${dist.toFixed(4)}}$
+                        `;
+                    } else {
+                        // Skew lines (3D) - use formula
+                        const w = { x: L2.px - L1.px, y: L2.py - L1.py, z: (L2.pz || 0) - (L1.pz || 0) };
+                        const num = Math.abs(w.x * cross.x + w.y * cross.y + w.z * cross.z);
+                        const dist = num / crossMag;
+                        result = `
+                            <strong>Distancia entre Rectas Alabeadas:</strong><br>
+                            Las rectas no son paralelas ni se intersectan.<br>
+                            $d = \\frac{|(\\vec{P_2} - \\vec{P_1}) \\cdot (\\vec{d_1} \\times \\vec{d_2})|}{\\|\\vec{d_1} \\times \\vec{d_2}\\|}$<br>
+                            $d = \\frac{${num.toFixed(4)}}{${crossMag.toFixed(4)}} = \\mathbf{${dist.toFixed(4)}}$
+                        `;
+                    }
+                }
+                break;
+            }
+
+            case 'proj-vector': {
+                const vecs = objects.filter(o => o.type === 'vector');
+                if (vecs.length < 1) {
+                    result = '<p style="color:#ff8800;">Selecciona al menos 1 vector.</p>';
+                } else {
+                    const v = vecs[0];
+                    const projX = v.vx;
+                    const projY = v.vy;
+                    const projZ = v.vz || 0;
+                    result = `
+                        <strong>Proyecciones del Vector sobre Ejes:</strong><br>
+                        $\\vec{v} = \\langle ${v.vx}, ${v.vy}${dim === '3D' ? `, ${v.vz || 0}` : ''} \\rangle$<br><br>
+                        <strong>Proyección sobre eje X:</strong> $\\text{proj}_x(\\vec{v}) = ${projX}$ (vector $\\langle ${projX}, 0${dim === '3D' ? ', 0' : ''} \\rangle$)<br>
+                        <strong>Proyección sobre eje Y:</strong> $\\text{proj}_y(\\vec{v}) = ${projY}$ (vector $\\langle 0, ${projY}${dim === '3D' ? ', 0' : ''} \\rangle$)<br>
+                        ${dim === '3D' ? `<strong>Proyección sobre eje Z:</strong> $\\text{proj}_z(\\vec{v}) = ${projZ}$ (vector $\\langle 0, 0, ${projZ} \\rangle$)<br>` : ''}
+                        <br><strong>Magnitud:</strong> $\\|\\vec{v}\\| = ${Math.sqrt(projX ** 2 + projY ** 2 + projZ ** 2).toFixed(4)}$
+                    `;
+
+                    // Draw projections
+                    if (dim === '2D') {
+                        this.viz2d.drawVector({ x: projX, y: 0, startX: v.ox || 0, startY: v.oy || 0 }, '#ff8800', 'proj_x', { dashed: true, width: 2 });
+                        this.viz2d.drawVector({ x: 0, y: projY, startX: v.ox || 0, startY: v.oy || 0 }, '#0088ff', 'proj_y', { dashed: true, width: 2 });
+                    }
+                }
+                break;
+            }
+
+            default:
+                result = '<p style="color:#888;">Cálculo no implementado.</p>';
+        }
+
+        this.renderMath(result);
     }
 }
 function bootApp() {
