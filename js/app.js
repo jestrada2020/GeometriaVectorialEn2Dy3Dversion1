@@ -14,6 +14,7 @@ class App {
         // State
         this.v1 = { x: 3, y: 2, z: 2 };
         this.v2 = { x: 1, y: -1, z: 3 };
+        this.v3 = { x: 2, y: 0, z: -1 };
         // Points for Equivalence Demo
         this.p1 = { x: 0, y: 0, z: 0 }; // Point P (Origin 0,0 for standard)
         this.p2 = { x: 3, y: 2, z: 0 }; // Point Q (3,2)
@@ -35,6 +36,7 @@ class App {
         };
 
         this.dimension = '3D'; // '2D' or '3D' for Dot Product toggle
+        this.lineCase = 1; // 1: P0+v, 2: Cola→Cabeza+P0, 3: P1 P2
 
         // State for Planes/Points View
         this.planesState = {
@@ -134,7 +136,7 @@ class App {
         controlsEl.innerHTML = '';
         legend.innerHTML = '';
 
-        if (viewName.includes('3d') || viewName.includes('cross') || viewName === 'planes-points' || viewName === 'plane-equations') {
+        if (viewName.includes('3d') || viewName.includes('cross') || viewName.includes('triple') || viewName === 'planes-points' || viewName === 'plane-equations') {
             this.currentMode = '3D';
             canvas2d.classList.add('hidden');
             canvas3d.classList.remove('hidden');
@@ -764,26 +766,13 @@ class App {
                         this.viz3d.drawPoint(p1, 0xffaa00, 'P1');
                         this.viz3d.drawPoint(p2, 0x00aaff, 'P2');
 
-                        // Draw Line Segment
-                        // We can use drawVector but it draws an arrow. 
-                        // Let's use drawLine (we don't have explicit drawLine in Viz3D yet, but we can reuse drawVector with specific styling or add a method)
-                        // Viz3D.drawVector draws an arrow. 
-                        // Let's us drawVector from P1 to P2 for now, acts as displacement vector.
-                        const v = { x: p2.x, y: p2.y, z: p2.z, startX: p1.x, startY: p1.y, startZ: p1.z };
+                        // Draw displacement vector from P1 to P2 using components (dx, dy, dz)
+                        const v = { x: dx, y: dy, z: dz, startX: p1.x, startY: p1.y, startZ: p1.z };
                         this.viz3d.drawVector(v, 0xffffff); // White line
 
-                        // Draw Box to show components?
-                        // A box from P1 to P2
-                        // We can abuse drawBox: it draws from Origin to V. 
-                        // We need from P1 to P2. 
-                        // Viz3D.drawBox implementation: starts at 0,0,0.
-                        // We might need to modify Viz3D to support start point for box or just implement wireframe here using raw Three.js? 
-                        // Or just show projections.
-                        // Let's show projections for points.
-                        this.viz3d.drawPoint(p1, 0xffaa00);
-                        this.viz3d.drawPoint(p2, 0x00aaff);
-
                         this.renderMath(`
+                            <strong>Vector Desplazamiento (Cabeza $-$ Cola):</strong><br>
+                            $\\vec{d} = P_2 - P_1 = \\langle ${dx.toFixed(2)},\\; ${dy.toFixed(2)},\\; ${dz.toFixed(2)} \\rangle$<br><br>
                             <strong>Distancia en 3D:</strong><br>
                             $d(P_1, P_2) = \\sqrt{(x_2 - x_1)^2 + (y_2 - y_1)^2 + (z_2 - z_1)^2}$<br>
                             $d = \\sqrt{(${p2.x} - ${p1.x})^2 + (${p2.y} - ${p1.y})^2 + (${p2.z} - ${p1.z})^2}$<br>
@@ -807,6 +796,8 @@ class App {
                         this.viz2d.drawVector({ x: 0, y: dy, startX: p1.x + dx, startY: p1.y }, '#444', `Δy=${dy.toFixed(2)}`, { width: 1, dashed: true, labelOffset: { x: 10, y: 0 } });
 
                         this.renderMath(`
+                            <strong>Vector Desplazamiento (Cabeza $-$ Cola):</strong><br>
+                            $\\vec{d} = P_2 - P_1 = \\langle ${dx.toFixed(2)},\\; ${dy.toFixed(2)} \\rangle$<br><br>
                             <strong>Distancia en 2D:</strong><br>
                             $d(P_1, P_2) = \\sqrt{(x_2 - x_1)^2 + (y_2 - y_1)^2}$<br>
                             $d = \\sqrt{(${p2.x} - ${p1.x})^2 + (${p2.y} - ${p1.y})^2}$<br>
@@ -956,107 +947,140 @@ class App {
             case 'line-equations':
                 titleEl.textContent = 'Ecuación de la Recta';
 
-                // Inputs: Dimension, Point P0 (use points_pq but treated as P0), Vector v (use v1)
-                // Actually, let's use v1 as v, and use points_pq (P) as P0.
-
-                const lineInputs = ['dim_toggle'];
+                const lineInputs = ['dim_toggle', 'line_case_toggle', 'line_inputs'];
 
                 if (this.dimension === '3D') {
-                    lineInputs.push('points_pq', 'v1_3d', 'box_toggle', 'axes_toggle');
+                    lineInputs.push('box_toggle', 'axes_toggle');
                     canvas2d.classList.add('hidden');
                     canvas3d.classList.remove('hidden');
                     this.currentMode = '3D';
                     if (!this.viz3d) this.viz3d = new Viz3D('canvas-container-3d');
                 } else {
-                    lineInputs.push('points_pq', 'v1', 'axes_toggle');
+                    lineInputs.push('axes_toggle');
                     canvas3d.classList.add('hidden');
                     canvas2d.classList.remove('hidden');
                     this.currentMode = '2D';
-                    if (this.currentMode !== '2D') {
-                        this.viz2d.resize();
-                    }
                 }
 
                 this.renderInputs(lineInputs);
 
-                // Custom label update for this view
-                setTimeout(() => {
-                    const pLabel = document.querySelector('label[for="pt-x-0"]'); // Px
-                    if (pLabel) pLabel.parentElement.previousElementSibling.textContent = "Punto P0:";
-
-                    const vLabel = document.querySelector('label[for="vx"]');
-                    if (vLabel) vLabel.parentElement.parentElement.previousElementSibling.textContent = "Vector Director v:";
-                }, 0);
-
                 this.updateView = () => {
-                    // P0
-                    const p0 = this.p1 || { x: 0, y: 0, z: 0 };
-                    // Vector v
-                    const v = this.dimension === '3D' ? this.v1 : { ...this.v1, z: 0 };
+                    let p0, v;
+                    const is3d = this.dimension === '3D';
+
+                    // Determine p0 and v based on case
+                    if (this.lineCase === 1) {
+                        p0 = { x: this.p1.x, y: this.p1.y, z: is3d ? this.p1.z : 0 };
+                        v = { x: this.v1.x, y: this.v1.y, z: is3d ? this.v1.z : 0 };
+                    } else if (this.lineCase === 2) {
+                        const A = this.p1, B = this.p2;
+                        v = { x: B.x - A.x, y: B.y - A.y, z: is3d ? (B.z - A.z) : 0 };
+                        p0 = { x: this.p3.x, y: this.p3.y, z: is3d ? this.p3.z : 0 };
+                    } else {
+                        const P1 = this.p1, P2 = this.p2;
+                        v = { x: P2.x - P1.x, y: P2.y - P1.y, z: is3d ? (P2.z - P1.z) : 0 };
+                        p0 = { x: P1.x, y: P1.y, z: is3d ? P1.z : 0 };
+                    }
 
                     const pEnd = { x: p0.x + v.x, y: p0.y + v.y, z: p0.z + v.z };
 
                     // Visualization
-                    if (this.dimension === '3D') {
+                    if (is3d) {
                         this.viz3d.clear();
-                        this.viz3d.drawPoint(p0, 0xff00ff, 'P0');
+
+                        // Common: P0 point, v from P0, infinite line
+                        this.viz3d.drawPoint(p0, 0xff00ff, 'P\u2080');
                         this.viz3d.drawVector({ x: v.x, y: v.y, z: v.z, startX: p0.x, startY: p0.y, startZ: p0.z }, 0x00f2ff, 'v');
-
-                        // Position Vectors (Coordinated Vectors)
-                        this.viz3d.drawVector({ x: p0.x, y: p0.y, z: p0.z }, 0x55ff55, 'P0 (pos)'); // Green for P0 pos
-                        this.viz3d.drawVector({ x: pEnd.x, y: pEnd.y, z: pEnd.z }, 0xffaa00, 'Pend'); // Orange for End pos
-
-                        // Draw Infinite Line
                         this.viz3d.drawLineThrough(p0, pEnd, 0xffffff, 0.5);
+
+                        if (this.lineCase === 1) {
+                            // Position vectors of P0 and P0+v
+                            this.viz3d.drawVector({ x: p0.x, y: p0.y, z: p0.z }, 0x55ff55, 'P\u2080(pos)');
+                            this.viz3d.drawVector({ x: pEnd.x, y: pEnd.y, z: pEnd.z }, 0xffaa00, 'P\u2080+v');
+                        } else if (this.lineCase === 2) {
+                            const A = this.p1, B = this.p2;
+                            const A3 = { x: A.x, y: A.y, z: is3d ? A.z : 0 };
+                            const B3 = { x: B.x, y: B.y, z: is3d ? B.z : 0 };
+                            this.viz3d.drawPoint(A3, 0xff4444, 'A(cola)');
+                            this.viz3d.drawPoint(B3, 0x44ff44, 'B(cabeza)');
+                            // v = B - A drawn from A
+                            this.viz3d.drawVector({ x: v.x, y: v.y, z: v.z, startX: A3.x, startY: A3.y, startZ: A3.z }, 0xffff00, 'v=B-A');
+                        } else {
+                            const P1 = { x: this.p1.x, y: this.p1.y, z: is3d ? this.p1.z : 0 };
+                            const P2 = { x: this.p2.x, y: this.p2.y, z: is3d ? this.p2.z : 0 };
+                            this.viz3d.drawPoint(P1, 0xff8800, 'P\u2081');
+                            this.viz3d.drawPoint(P2, 0x00f2ff, 'P\u2082');
+                            // v = P2 - P1 drawn from P1
+                            this.viz3d.drawVector({ x: v.x, y: v.y, z: v.z, startX: P1.x, startY: P1.y, startZ: P1.z }, 0x00f2ff, 'v=P\u2082-P\u2081');
+                        }
 
                         if (this.showBox) {
                             this.viz3d.drawBox(p0, 0xff00ff, this.boxIntensity);
-                            // Also box for pEnd?
                             this.viz3d.drawBox(pEnd, 0xffaa00, this.boxIntensity);
                         }
                     } else {
                         this.viz2d.clear();
-                        this.viz2d.drawPoint(p0, '#bd00ff', 'P0');
+
+                        // Common: P0, v from P0, infinite line
+                        this.viz2d.drawPoint(p0, '#bd00ff', 'P\u2080');
                         this.viz2d.drawVector({ x: v.x, y: v.y, startX: p0.x, startY: p0.y }, '#00f2ff', 'v');
+                        this.viz2d.drawLineThrough(p0, pEnd, '#ffffff', true);
 
-                        // Position Vectors
-                        this.viz2d.drawVector({ x: p0.x, y: p0.y }, '#55ff55', 'P0(pos)', { dashed: true });
-                        this.viz2d.drawVector({ x: pEnd.x, y: pEnd.y }, '#ffaa00', 'Pend', { dashed: true });
-
-                        // Infinite line
-                        this.viz2d.drawLineThrough(p0, pEnd, '#ffffff', true); // dashed
+                        if (this.lineCase === 1) {
+                            this.viz2d.drawVector({ x: p0.x, y: p0.y }, '#55ff55', 'P\u2080(pos)', { dashed: true });
+                            this.viz2d.drawVector({ x: pEnd.x, y: pEnd.y }, '#ffaa00', 'P\u2080+v', { dashed: true });
+                        } else if (this.lineCase === 2) {
+                            const A = this.p1, B = this.p2;
+                            this.viz2d.drawPoint(A, '#ff4444', 'A(cola)');
+                            this.viz2d.drawPoint(B, '#44ff44', 'B(cabeza)');
+                            this.viz2d.drawVector({ x: v.x, y: v.y, startX: A.x, startY: A.y }, '#ffff00', 'v=B-A');
+                        } else {
+                            this.viz2d.drawPoint(this.p1, '#ff8800', 'P\u2081');
+                            this.viz2d.drawPoint(this.p2, '#00f2ff', 'P\u2082');
+                            this.viz2d.drawVector({ x: v.x, y: v.y, startX: this.p1.x, startY: this.p1.y }, '#00f2ff', 'v=P\u2082-P\u2081');
+                        }
                     }
 
-                    // Math
-                    // Vector Eq: r = P0 + tv
-                    const vecEq = `r = \\langle ${p0.x}, ${p0.y}${this.dimension === '3D' ? `, ${p0.z}` : ''} \\rangle + t \\langle ${v.x}, ${v.y}${this.dimension === '3D' ? `, ${v.z}` : ''} \\rangle`;
+                    // --- Math section ---
+                    let mathIntro = '';
+                    const dim = this.dimension;
+                    const fmtPt = (pt) => `${pt.x}, ${pt.y}${dim === '3D' ? `, ${pt.z}` : ''}`;
+                    const fmtVec = (vc) => `${vc.x}, ${vc.y}${dim === '3D' ? `, ${vc.z}` : ''}`;
 
-                    // Parametric:
-                    let paramEq = `\\begin{cases} x = ${p0.x} + (${v.x})t \\\\ y = ${p0.y} + (${v.y})t ${this.dimension === '3D' ? `\\\\ z = ${p0.z} + (${v.z})t` : ''} \\end{cases}`;
+                    if (this.lineCase === 1) {
+                        mathIntro = `<strong>Caso 1:</strong> Dado $P_0(${fmtPt(p0)})$ y $v=\\langle ${fmtVec(v)} \\rangle$ directamente.`;
+                    } else if (this.lineCase === 2) {
+                        const A = this.p1, B = this.p2;
+                        const A3 = { x: A.x, y: A.y, z: is3d ? A.z : 0 };
+                        const B3 = { x: B.x, y: B.y, z: is3d ? B.z : 0 };
+                        mathIntro = `<strong>Caso 2:</strong> Dado Cola $A(${fmtPt(A3)})$, Cabeza $B(${fmtPt(B3)})$:<br>
+                            $v = B - A = \\langle ${fmtVec(v)} \\rangle$<br>
+                            Punto en la recta: $P_0(${fmtPt(p0)})$`;
+                    } else {
+                        const P1 = { x: this.p1.x, y: this.p1.y, z: is3d ? this.p1.z : 0 };
+                        const P2 = { x: this.p2.x, y: this.p2.y, z: is3d ? this.p2.z : 0 };
+                        mathIntro = `<strong>Caso 3:</strong> Dados $P_1(${fmtPt(P1)})$ y $P_2(${fmtPt(P2)})$:<br>
+                            $v = P_2 - P_1 = \\langle ${fmtVec(v)} \\rangle$<br>
+                            $P_0 = P_1 = (${fmtPt(p0)})$`;
+                    }
 
-                    // Symmetric: (x-x0)/a = (y-y0)/b = (z-z0)/c
-                    // Handle division by zero
+                    // Equations (common to all cases)
+                    const vecEq = `r = \\langle ${fmtPt(p0)} \\rangle + t \\langle ${fmtVec(v)} \\rangle`;
+
+                    let paramEq = `\\begin{cases} x = ${p0.x} + (${v.x})t \\\\ y = ${p0.y} + (${v.y})t ${dim === '3D' ? `\\\\ z = ${p0.z} + (${v.z})t` : ''} \\end{cases}`;
+
                     let symEqParts = [];
-                    // x
                     if (Math.abs(v.x) > 0.001) symEqParts.push(`\\frac{x - ${p0.x}}{${v.x}}`);
                     else symEqParts.push(`x = ${p0.x}`);
-
-                    // y
                     if (Math.abs(v.y) > 0.001) symEqParts.push(`\\frac{y - ${p0.y}}{${v.y}}`);
                     else symEqParts.push(`y = ${p0.y}`);
-
-                    // z (3D only)
-                    if (this.dimension === '3D') {
+                    if (dim === '3D') {
                         if (Math.abs(v.z) > 0.001) symEqParts.push(`\\frac{z - ${p0.z}}{${v.z}}`);
                         else symEqParts.push(`z = ${p0.z}`);
                     }
 
-                    // Group symmetric parts
-                    // If components are 0, they are separated.
-                    // e.g. x=1, (y-2)/3 = (z-4)/5
                     const fractureParts = symEqParts.filter(p => p.includes('frac'));
                     const constParts = symEqParts.filter(p => !p.includes('frac'));
-
                     let symEq = "";
                     if (fractureParts.length > 0) symEq += fractureParts.join(' = ');
                     if (constParts.length > 0) {
@@ -1067,14 +1091,14 @@ class App {
                     this.renderMath(`
                         <div style="font-family: 'Times New Roman', serif;">
                         <strong>Ecuaciones de la Recta:</strong><br>
-                        Dado $P_0(${p0.x}, ${p0.y}${this.dimension === '3D' ? `, ${p0.z}` : ''})$ y $v=\\langle ${v.x}, ${v.y}${this.dimension === '3D' ? `, ${v.z}` : ''} \\rangle$<br><br>
-                        
+                        ${mathIntro}<br><br>
+
                         1. <strong>Ecuación Vectorial:</strong> $r = r_0 + tv$<br>
                         $${vecEq}$<br><br>
-                        
+
                         2. <strong>Ecuaciones Paramétricas:</strong><br>
                         $${paramEq}$<br><br>
-                        
+
                         3. <strong>Ecuaciones Simétricas:</strong><br>
                         $${symEq}$
                         </div>
@@ -1289,6 +1313,91 @@ class App {
                                                                         $= \\langle ${cx}, ${cy}, ${cz} \\rangle$ <span style="color:#ff0055">■</span>
                                                                     </div>
                                                                     `);
+                }
+                break;
+
+            case 'triple-cross-product':
+                titleEl.textContent = 'Triple Producto Vectorial';
+                this.renderInputs(['v1_3d', 'v2_3d', 'v3_3d', 'box_toggle', 'axes_toggle', 'basis_toggle']);
+                this.updateView = () => {
+                    this.viz3d.clear();
+
+                    const u = this.v1;
+                    const v = this.v2;
+                    const w = this.v3;
+
+                    // Draw input vectors
+                    this.viz3d.drawVector(u, 0x00f2ff, 'u');
+                    this.viz3d.drawVector(v, 0xbd00ff, 'v');
+                    this.viz3d.drawVector(w, 0xff8800, 'w');
+
+                    if (this.showBox) {
+                        this.viz3d.drawBox(u, 0x00f2ff, this.boxIntensity);
+                        this.viz3d.drawBox(v, 0xbd00ff, this.boxIntensity);
+                        this.viz3d.drawBox(w, 0xff8800, this.boxIntensity);
+                    }
+                    if (this.showBasis) this.viz3d.drawCanonicalBasis();
+
+                    // Step 1: v × w
+                    const vxw = {
+                        x: v.y * w.z - v.z * w.y,
+                        y: v.z * w.x - v.x * w.z,
+                        z: v.x * w.y - v.y * w.x
+                    };
+
+                    // Draw v × w (intermediate result)
+                    this.viz3d.drawVector(vxw, 0xffff00, 'v×w');
+                    if (this.showBox) this.viz3d.drawBox(vxw, 0xffff00, this.boxIntensity);
+
+                    // Step 2: u × (v × w)
+                    const result = {
+                        x: u.y * vxw.z - u.z * vxw.y,
+                        y: u.z * vxw.x - u.x * vxw.z,
+                        z: u.x * vxw.y - u.y * vxw.x
+                    };
+
+                    // Draw final result
+                    this.viz3d.drawVector(result, 0xff0055, 'u×(v×w)');
+                    if (this.showBox) this.viz3d.drawBox(result, 0xff0055, this.boxIntensity);
+
+                    // BAC-CAB identity: u × (v × w) = v(u·w) - w(u·v)
+                    const uDotW = u.x * w.x + u.y * w.y + u.z * w.z;
+                    const uDotV = u.x * v.x + u.y * v.y + u.z * v.z;
+                    const bacCab = {
+                        x: v.x * uDotW - w.x * uDotV,
+                        y: v.y * uDotW - w.y * uDotV,
+                        z: v.z * uDotW - w.z * uDotV
+                    };
+
+                    // Math display
+                    this.renderMath(`
+                        <div style="font-family: 'Times New Roman', serif;">
+                            <strong>Triple Producto Vectorial $u \\times (v \\times w)$</strong><br><br>
+
+                            <strong>Paso 1:</strong> Calcular $v \\times w$<br>
+                            $$ v \\times w = \\begin{vmatrix} \\mathbf{i} & \\mathbf{j} & \\mathbf{k} \\\\ ${v.x} & ${v.y} & ${v.z} \\\\ ${w.x} & ${w.y} & ${w.z} \\end{vmatrix} $$
+
+                            $= \\mathbf{i}[(${v.y})(${w.z}) - (${v.z})(${w.y})] - \\mathbf{j}[(${v.x})(${w.z}) - (${v.z})(${w.x})] + \\mathbf{k}[(${v.x})(${w.y}) - (${v.y})(${w.x})]$<br>
+                            $= \\langle ${vxw.x}, ${vxw.y}, ${vxw.z} \\rangle$ <span style="color:#ffff00">■</span><br><br>
+
+                            <strong>Paso 2:</strong> Calcular $u \\times (v \\times w)$<br>
+                            $$ u \\times (v \\times w) = \\begin{vmatrix} \\mathbf{i} & \\mathbf{j} & \\mathbf{k} \\\\ ${u.x} & ${u.y} & ${u.z} \\\\ ${vxw.x} & ${vxw.y} & ${vxw.z} \\end{vmatrix} $$
+
+                            $= \\mathbf{i}[(${u.y})(${vxw.z}) - (${u.z})(${vxw.y})] - \\mathbf{j}[(${u.x})(${vxw.z}) - (${u.z})(${vxw.x})] + \\mathbf{k}[(${u.x})(${vxw.y}) - (${u.y})(${vxw.x})]$<br>
+                            $= \\langle ${result.x}, ${result.y}, ${result.z} \\rangle$ <span style="color:#ff0055">■</span><br><br>
+
+                            <hr style="border-color:#333;">
+                            <strong>Verificación — Identidad BAC-CAB:</strong><br>
+                            $u \\times (v \\times w) = v(u \\cdot w) - w(u \\cdot v)$<br><br>
+
+                            $u \\cdot w = (${u.x})(${w.x}) + (${u.y})(${w.y}) + (${u.z})(${w.z}) = ${uDotW}$<br>
+                            $u \\cdot v = (${u.x})(${v.x}) + (${u.y})(${v.y}) + (${u.z})(${v.z}) = ${uDotV}$<br><br>
+
+                            $v(u \\cdot w) - w(u \\cdot v) = \\langle ${v.x}, ${v.y}, ${v.z} \\rangle (${uDotW}) - \\langle ${w.x}, ${w.y}, ${w.z} \\rangle (${uDotV})$<br>
+                            $= \\langle ${v.x * uDotW}, ${v.y * uDotW}, ${v.z * uDotW} \\rangle - \\langle ${w.x * uDotV}, ${w.y * uDotV}, ${w.z * uDotV} \\rangle$<br>
+                            $= \\langle ${bacCab.x}, ${bacCab.y}, ${bacCab.z} \\rangle$ \\checkmark
+                        </div>
+                    `);
                 }
                 break;
 
@@ -2134,6 +2243,100 @@ class App {
             `;
         }
 
+        // Line Case Toggle (3 cases for Ecuación de la Recta)
+        if (types.includes('line_case_toggle')) {
+            const caseLabels = ['P\u2080 + v', 'Cola\u2192Cabeza + P\u2080', 'P\u2081 P\u2082'];
+            let caseBtns = '';
+            for (let i = 1; i <= 3; i++) {
+                const isActive = this.lineCase === i;
+                caseBtns += `<button id="btn-line-case-${i}" class="btn-toggle ${isActive ? 'active' : ''}" style="border-radius:18px; padding:5px 12px; border:none; background:${isActive ? '#00f2ff' : 'transparent'}; color:${isActive ? '#000' : '#fff'}; cursor:pointer; font-size:0.85em;">${caseLabels[i-1]}</button>`;
+            }
+            html += `
+                <div class="input-group" style="text-align:center; padding:5px;">
+                    <label style="font-size:0.8em; color:#aaa; margin-bottom:4px;">Caso</label>
+                    <div style="display:inline-flex; background:#333; border-radius:20px; padding:2px; gap:2px;">
+                        ${caseBtns}
+                    </div>
+                </div>
+            `;
+        }
+
+        // Line Inputs (conditional by lineCase)
+        if (types.includes('line_inputs')) {
+            const is3d = this.currentMode === '3D';
+            const zInput = (id, val) => is3d ? `<span>z</span> <input type="number" id="${id}" value="${val}">` : '';
+
+            if (this.lineCase === 1) {
+                // Case 1: P0 + v
+                html += `
+                    <div class="input-group">
+                        <label>Punto P\u2080:</label>
+                        <div class="vector-input">
+                            <span>x</span> ${numInput('p1-x', this.p1.x)}
+                            <span>y</span> ${numInput('p1-y', this.p1.y)}
+                            ${zInput('p1-z', this.p1.z)}
+                        </div>
+                    </div>
+                    <div class="input-group">
+                        <label>Vector Director v:</label>
+                        <div class="vector-input">
+                            <span>x</span> ${numInput('v1-x', this.v1.x)}
+                            <span>y</span> ${numInput('v1-y', this.v1.y)}
+                            ${zInput('v1-z', this.v1.z)}
+                        </div>
+                    </div>
+                `;
+            } else if (this.lineCase === 2) {
+                // Case 2: Cola A, Cabeza B -> v = B - A, plus P0
+                html += `
+                    <div class="input-group">
+                        <label>Cola A:</label>
+                        <div class="vector-input">
+                            <span>x</span> ${numInput('p1-x', this.p1.x)}
+                            <span>y</span> ${numInput('p1-y', this.p1.y)}
+                            ${zInput('p1-z', this.p1.z)}
+                        </div>
+                    </div>
+                    <div class="input-group">
+                        <label>Cabeza B:</label>
+                        <div class="vector-input">
+                            <span>x</span> ${numInput('p2-x', this.p2.x)}
+                            <span>y</span> ${numInput('p2-y', this.p2.y)}
+                            ${zInput('p2-z', this.p2.z)}
+                        </div>
+                    </div>
+                    <div class="input-group">
+                        <label>Punto en la recta P\u2080:</label>
+                        <div class="vector-input">
+                            <span>x</span> ${numInput('p3-x', this.p3.x)}
+                            <span>y</span> ${numInput('p3-y', this.p3.y)}
+                            ${zInput('p3-z', this.p3.z)}
+                        </div>
+                    </div>
+                `;
+            } else if (this.lineCase === 3) {
+                // Case 3: Two points P1, P2
+                html += `
+                    <div class="input-group">
+                        <label>Punto P\u2081:</label>
+                        <div class="vector-input">
+                            <span>x</span> ${numInput('p1-x', this.p1.x)}
+                            <span>y</span> ${numInput('p1-y', this.p1.y)}
+                            ${zInput('p1-z', this.p1.z)}
+                        </div>
+                    </div>
+                    <div class="input-group">
+                        <label>Punto P\u2082:</label>
+                        <div class="vector-input">
+                            <span>x</span> ${numInput('p2-x', this.p2.x)}
+                            <span>y</span> ${numInput('p2-y', this.p2.y)}
+                            ${zInput('p2-z', this.p2.z)}
+                        </div>
+                    </div>
+                `;
+            }
+        }
+
         // NEW: View Configuration (Range)
         if (types.includes('view_config')) {
             html += `
@@ -2235,6 +2438,19 @@ class App {
                                                                                 </div>
                                                                             </div>
                                                                             `;
+        }
+
+        if (types.includes('v3_3d')) {
+            html += `
+                <div class="input-group">
+                    <label>Vector w (Naranja)</label>
+                    <div class="vector-input">
+                        <span>x</span> ${numInput('v3-x', this.v3.x)}
+                        <span>y</span> ${numInput('v3-y', this.v3.y)}
+                        <span>z</span> ${numInput('v3-z', this.v3.z)}
+                    </div>
+                </div>
+            `;
         }
 
         if (types.includes('op')) {
@@ -2528,6 +2744,17 @@ class App {
             });
         }
 
+        // Listeners for Line Case Toggle
+        [1, 2, 3].forEach(c => {
+            const btn = document.getElementById(`btn-line-case-${c}`);
+            if (btn) {
+                btn.addEventListener('click', () => {
+                    this.lineCase = c;
+                    this.router(this.currentView);
+                });
+            }
+        });
+
         // Listeners for Planes/Points
         const modePlanes = document.getElementById('mode-planes');
         const modePoint = document.getElementById('mode-point');
@@ -2632,7 +2859,7 @@ class App {
         }
 
         // Generic Listeners for Vector Inputs (v1, v2) and Points (p1..p4)
-        ['v1', 'v2', 'p1', 'p2', 'p3', 'p4'].forEach(vName => {
+        ['v1', 'v2', 'v3', 'p1', 'p2', 'p3', 'p4'].forEach(vName => {
             ['x', 'y', 'z'].forEach(axis => {
                 const id = `${vName}-${axis}`;
                 const el = document.getElementById(id);
@@ -2647,32 +2874,12 @@ class App {
     handleCalcUpdate(sourceId) {
         this.updateStateFromInputs();
 
-        // Sync logic for Line Equations (Bi-directional P, Q, v)
-        if (this.currentView === 'line-equations' && sourceId) {
-            // P = p1, Q = p2, v = v1
-            // If P or v changes -> Update Q = P + v
-            if (sourceId.startsWith('p1-') || sourceId.startsWith('v1-')) {
-                const p = this.p1;
-                const v = this.v1;
-                this.p2 = { x: p.x + v.x, y: p.y + v.y, z: (p.z || 0) + (v.z || 0) };
-                // Update DOM for p2 (Q)
-                ['x', 'y', 'z'].forEach(axis => {
-                    const el = document.getElementById(`p2-${axis}`);
-                    if (el) el.value = this.p2[axis];
-                });
-            }
-            // If Q changes -> Update v = Q - P
-            else if (sourceId.startsWith('p2-')) {
-                const p = this.p1;
-                const q = this.p2;
-                this.v1 = { x: q.x - p.x, y: q.y - p.y, z: (q.z || 0) - (p.z || 0) };
-                // Update DOM for v1 (v)
-                ['x', 'y', 'z'].forEach(axis => {
-                    const el = document.getElementById(`v1-${axis}`);
-                    if (el) el.value = this.v1[axis];
-                });
-            }
+        // Sync logic for Line Equations - only Case 1 has P/Q/v sync
+        if (this.currentView === 'line-equations' && this.lineCase === 1 && sourceId) {
+            // Case 1: P0 = p1, v = v1. No Q sync needed (Q inputs don't exist in case 1).
+            // No sync required - p1 and v1 are independent inputs.
         }
+        // Cases 2 and 3: no sync needed, all inputs are independent
 
         this.applyViewScales(); // Apply scales first based on inputs
 
@@ -2689,7 +2896,7 @@ class App {
 
     updateStateFromInputs() {
         // Read Vectors
-        ['v1', 'v2'].forEach(vName => {
+        ['v1', 'v2', 'v3'].forEach(vName => {
             ['x', 'y', 'z'].forEach(axis => {
                 const el = document.getElementById(`${vName}-${axis}`);
                 if (el) this[vName][axis] = parseFloat(el.value);
